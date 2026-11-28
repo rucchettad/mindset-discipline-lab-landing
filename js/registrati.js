@@ -82,7 +82,7 @@
     reinvia: (phone) => google
       ? L.api('/api/google-send-otp', { access_token: google.session.access_token, phone_number: phone })
       : L.api('/api/send-otp-registration', dati()),   // il modulo è ancora compilato
-    inviaEmail: (phone) => L.api('/api/send-otp-email', google ? { phone_number: phone, access_token: google.session.access_token } : { phone_number: phone }),
+    inviaEmail: (phone) => L.api('/api/send-otp-email', google ? { phone_number: phone, access_token: google.session.access_token, origine: 'lab' } : { phone_number: phone, origine: 'lab' }),   // mittente del Lab
     modificaNumero: tornaAlModulo,
   });
 
