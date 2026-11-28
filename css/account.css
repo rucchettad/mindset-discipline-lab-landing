@@ -1,6 +1,9 @@
 /* Mindset & Discipline Lab — pagine dell'account (Registrati, Accedi, Password, Il mio account)
    Grafica approvata da Danilo il 28/11/2026. Colori e caratteri vengono da style.css. */
 
+/* Piè di pagina sempre in fondo, anche nelle pagine corte (richiesta di Danilo 28/11) */
+body{ min-height:100vh; display:flex; flex-direction:column; }
+body > section.acc{ flex:1 0 auto; }
 .acc{ padding:56px 0 80px; }
 .acc-card{
   max-width:420px; margin:0 auto; background:var(--ink-panel); border:1px solid rgba(88,166,255,0.18);
