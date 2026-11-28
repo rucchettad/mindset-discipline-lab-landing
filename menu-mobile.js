@@ -104,6 +104,22 @@
     });
     lista.appendChild(wrap);
   });
+  /* 28/11/2026 account unico: Accedi e Registrati senza tendina (o l'omino «Il mio account» dopo l'accesso,
+     messo da js/lab-account.js prima di questo file). Sul telefono «Accedi» è nascosto in alto: compare qui. */
+  var semplici = ctas.querySelectorAll('a.nav-cta, a.nav-utente');
+  if(semplici.length){
+    var blocco = document.createElement('div');
+    blocco.className = 'mm-accedi';
+    semplici.forEach(function(a){
+      var n = document.createElement('a');
+      n.href = a.getAttribute('href');
+      n.className = 'mm-accedi-link';
+      n.textContent = a.classList.contains('nav-utente') ? 'Il mio account' : a.textContent.trim();
+      n.style.marginBottom = '10px';
+      blocco.appendChild(n);
+    });
+    lista.appendChild(blocco);
+  }
   header.appendChild(pannello);
 
   function apri(si){

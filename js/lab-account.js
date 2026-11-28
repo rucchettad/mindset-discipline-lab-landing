@@ -1,0 +1,282 @@
+/*
+ * Mindset & Discipline Lab — account unico: parte comune a tutte le pagine del sito
+ * © 2026 Danilo Rucchetta - Mindset & Discipline Lab. Tutti i diritti riservati.
+ *
+ * Cosa fa (deciso con Danilo il 28/11/2026):
+ *  - in alto a destra, su TUTTE le pagine: «Accedi» e «Registrati» (senza tendina) per chi non è entrato;
+ *    l'omino con il nome per chi è entrato, che apre «Il mio account»;
+ *  - l'accesso al Lab resta salvato in questo browser (chiave lab_accesso). Non è l'accesso alle app:
+ *    Poker Range e Mental Game Check hanno il loro (stesse credenziali, account unico);
+ *  - richieste al server del Lab (api.mindsetdisciplinelab.com = backend di Poker Range, porte /api/lab/...).
+ *    Sul PC (localhost) le pagine parlano con STAGING, così le prove non toccano production.
+ * Parti riprese dal Mental (js/auth.js e js/sessione.js, testi già approvati): pulizia di email e numero,
+ * riquadro «Non ti arriva il codice?».
+ */
+(function () {
+  'use strict';
+
+  const IN_LOCALE = ['localhost', '127.0.0.1'].includes(location.hostname);
+  const API_URL = IN_LOCALE
+    ? 'https://poker-range-api-staging-staging.up.railway.app'
+    : 'https://api.mindsetdisciplinelab.com';
+  // ⏳ Email di assistenza del Lab da decidere: per ora quella di Poker Range
+  const ASSISTENZA = 'assistenza@pokerrange.online';
+  const SMS_MITTENTE = 'PokerRange';   // mittente degli SMS del server (routes/auth.js)
+  const CHIAVE = 'lab_accesso';        // { access, refresh, email, nome }
+  const CHIAVE_NUOVO = 'lab_account_creato';   // avviso «Account creato» in Il mio account (una volta)
+
+  const el = (id) => document.getElementById(id);
+
+  // ---------- Accesso salvato ----------
+  function leggi() {
+    try { const a = JSON.parse(localStorage.getItem(CHIAVE) || 'null'); return a && a.access ? a : null; } catch (e) { return null; }
+  }
+  function salva(dati) { try { localStorage.setItem(CHIAVE, JSON.stringify(dati)); } catch (e) { /* niente */ } }
+  function aggiorna(campi) { const a = leggi(); if (a) salva({ ...a, ...campi }); }
+  function cancella() { try { localStorage.removeItem(CHIAVE); } catch (e) { /* niente */ } }
+
+  // ---------- Richieste al server ----------
+  async function postJson(endpoint, corpo) {
+    let res, json;
+    try {
+      res = await fetch(API_URL + endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo || {}) });
+    } catch (e) { const err = new Error('Errore di rete'); err.rete = true; throw err; }
+    try { json = await res.json(); } catch (e) { json = null; }
+    return { res, json };
+  }
+  // Senza accesso (registrazione, codici, password): se il server risponde con un errore, lo lancia
+  async function api(endpoint, corpo) {
+    const r = await postJson(endpoint, corpo);
+    if (!r.res.ok) {
+      const err = new Error((r.json && r.json.error) || 'Errore server');
+      err.status = r.res.status;
+      if (r.json && r.json.nuovo !== undefined) err.nuovo = !!r.json.nuovo;
+      throw err;
+    }
+    return r.json || {};
+  }
+  class AccessoScaduto extends Error { constructor() { super(''); this.name = 'AccessoScaduto'; } }
+  async function rinnova() {
+    const a = leggi();
+    if (!a || !a.refresh) return false;
+    try {
+      const r = await postJson('/api/lab/refresh', { refresh_token: a.refresh });
+      if (!r.res.ok || !r.json || !r.json.access_token) return false;
+      salva({ ...a, access: r.json.access_token, refresh: r.json.refresh_token || a.refresh });
+      return true;
+    } catch (e) { return false; }
+  }
+  // Con l'accesso: aggiunge il token; se il server lo rifiuta, un rinnovo e la stessa richiesta
+  async function conAccesso(endpoint, corpo, giaRiprovato) {
+    const a = leggi();
+    if (!a) throw new AccessoScaduto();
+    const r = await postJson(endpoint, { ...corpo, access_token: a.access });
+    if (r.res.status === 401) {
+      if (!giaRiprovato && await rinnova()) return conAccesso(endpoint, corpo, true);
+      cancella();
+      throw new AccessoScaduto();
+    }
+    if (!r.res.ok) {
+      const err = new Error((r.json && r.json.error) || 'Errore server');
+      err.status = r.res.status;
+      throw err;
+    }
+    return r.json || {};
+  }
+
+  // ---------- Pulizia dei dati (stessi controlli del server, come nel Mental) ----------
+  function normalizzaTelefono(valore) {
+    let n = String(valore || '').replace(/[\s.\-()\/]/g, '');
+    if (n.startsWith('0039')) n = '+39' + n.slice(4);
+    else if (/^39\d{9,10}$/.test(n)) n = '+' + n;
+    else if (/^3\d{8,9}$/.test(n)) n = '+39' + n;
+    return n;
+  }
+  function pulisciEmail(valore) { return String(valore || '').replace(/[\s​-‍⁠﻿]/g, '').toLowerCase(); }
+  const REGEX_EMAIL = /^[a-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}$/;
+  const MSG_RETE = 'Connessione non riuscita. Controlla la connessione a internet e riprova.';
+
+  // ---------- Messaggi sotto i pulsanti ----------
+  function msg(id, testo, ok = false) {
+    const e = el(id);
+    if (!e) return;
+    e.textContent = testo || '';
+    e.classList.toggle('ok', !!ok);
+    e.style.display = testo ? 'block' : 'none';
+  }
+  function attesa(id, visibile) { const e = el(id); if (e) e.style.display = visibile ? 'block' : 'none'; }
+  const escHtml = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  function primoNome(nome) { return String(nome || '').trim().split(/\s+/)[0] || ''; }
+
+  // ---------- Codice di 6 cifre in 6 caselle (incolla, cancella, frecce) ----------
+  function caselleCodice(contenitoreId) {
+    const box = el(contenitoreId);
+    if (!box) return { valore: () => '', svuota() {}, fuoco() {} };
+    const caselle = Array.from(box.querySelectorAll('input'));
+    caselle.forEach((c, i) => {
+      c.addEventListener('input', () => {
+        const cifre = c.value.replace(/\D/g, '');
+        if (cifre.length > 1) {   // incollato o completamento automatico dell'SMS
+          cifre.slice(0, caselle.length - i).split('').forEach((d, k) => { caselle[i + k].value = d; });
+          caselle[Math.min(i + cifre.length, caselle.length) - 1].focus();
+          return;
+        }
+        c.value = cifre;
+        if (cifre && caselle[i + 1]) caselle[i + 1].focus();
+      });
+      c.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace' && !c.value && caselle[i - 1]) { caselle[i - 1].focus(); caselle[i - 1].value = ''; e.preventDefault(); }
+        if (e.key === 'ArrowLeft' && caselle[i - 1]) caselle[i - 1].focus();
+        if (e.key === 'ArrowRight' && caselle[i + 1]) caselle[i + 1].focus();
+      });
+    });
+    return {
+      valore: () => caselle.map((c) => c.value).join(''),
+      svuota() { caselle.forEach((c) => { c.value = ''; }); },
+      fuoco() { caselle[0].focus(); },
+    };
+  }
+
+  // ---------- Riquadro «Non ti arriva il codice?» (dal Mental, testi già approvati) ----------
+  const ATTESA_SMS_SEC = 60;
+  function mascheraEmailLocale(email) {
+    const [nome, dominio] = String(email || '').split('@');
+    if (!nome || !dominio) return '';
+    return nome.charAt(0) + '•••@' + dominio;
+  }
+  function ultimeCifre(phone) { const n = String(phone || '').replace(/\D/g, ''); return n.slice(-2); }
+
+  // p = prefisso degli id nella pagina: <p>Info, <p>ReinviaBtn, <p>Aiuto, <p>EmailOk
+  function creaAiutoCodice(p, { reinvia, inviaEmail, modificaNumero, erroreId }) {
+    const stato = { timer: null, fine: 0, phone: '', email: '', inviandoEmail: false };
+    const conto = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    const rimasti = () => Math.max(0, Math.ceil((stato.fine - Date.now()) / 1000));
+
+    function aggiornaEmailBtn(rest) {
+      const e = el(p + 'EmailBtn');
+      if (!e || stato.inviandoEmail) return;
+      const mail = mascheraEmailLocale(stato.email);
+      e.disabled = rest > 0;
+      e.textContent = rest > 0 ? `Invia il codice a ${mail} (tra ${conto(rest)})` : `Invia il codice a ${mail}`;
+    }
+    function scriviInfo(smsInviato) {
+      const info = el(p + 'Info');
+      if (!info) return;
+      info.innerHTML = smsInviato === false
+        ? `Non siamo riusciti a mandarti l'SMS al numero che finisce con <b>${escHtml(ultimeCifre(stato.phone))}</b>: puoi ricevere il codice via email qui sotto.`
+        : `Ti abbiamo mandato un SMS con un codice di 6 cifre al numero che finisce con <b>${escHtml(ultimeCifre(stato.phone))}</b>.`;
+    }
+    function scriviBox() {
+      const box = el(p + 'Aiuto');
+      if (!box) return;
+      const mail = escHtml(mascheraEmailLocale(stato.email));
+      box.innerHTML = `<h4>Non ti arriva il codice?</h4><ul>
+        <li>Controlla che il numero sia corretto. <a href="#" data-modifica-numero>Cambia numero</a></li>
+        <li>Alcuni operatori a volte bloccano gli SMS con mittente «${escHtml(SMS_MITTENTE)}». Puoi ricevere il codice via email:
+          <button type="button" class="aiuto-email-btn" id="${p}EmailBtn">Invia il codice a ${mail}</button></li>
+        <li>Se non ti arriva nemmeno così, scrivi ad <a href="mailto:${ASSISTENZA}">${ASSISTENZA}</a>.</li>
+      </ul>`;
+      box.querySelectorAll('[data-modifica-numero]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); ferma(); modificaNumero(); }));
+      el(p + 'EmailBtn')?.addEventListener('click', clicEmail);
+      aggiornaEmailBtn(rimasti());
+    }
+    function mostraBox() { const b = el(p + 'Aiuto'); if (b) b.style.display = 'block'; }
+    function aggiornaPulsante() {
+      const b = el(p + 'ReinviaBtn');
+      if (!b) return;
+      const rest = rimasti();
+      aggiornaEmailBtn(rest);
+      if (rest > 0) { b.disabled = true; b.textContent = `Invia di nuovo (tra ${conto(rest)})`; }
+      else { b.disabled = false; b.textContent = 'Invia di nuovo'; clearInterval(stato.timer); stato.timer = null; mostraBox(); }
+    }
+    function avviaConto() {
+      clearInterval(stato.timer);
+      stato.fine = Date.now() + ATTESA_SMS_SEC * 1000;
+      aggiornaPulsante();
+      stato.timer = setInterval(aggiornaPulsante, 1000);
+    }
+    function ferma() { clearInterval(stato.timer); stato.timer = null; }
+    async function clicEmail() {
+      const btn = el(p + 'EmailBtn');
+      if (!btn || btn.disabled || rimasti() > 0) return;
+      stato.inviandoEmail = true;
+      btn.disabled = true; btn.textContent = 'Invio in corso…';
+      msg(erroreId, '');
+      try {
+        const r = await inviaEmail(stato.phone);
+        const mail = escHtml((r && r.email_mascherata) || mascheraEmailLocale(stato.email));
+        ferma();
+        const ok = el(p + 'EmailOk');
+        if (ok) {
+          ok.innerHTML = `✓ Ti abbiamo mandato il codice via email a <b>${mail}</b>. Se non lo vedi, controlla anche nella posta indesiderata.`;
+          ok.style.display = 'block';
+        }
+        [p + 'Aiuto', p + 'Riga'].forEach((x) => { const e = el(x); if (e) e.style.display = 'none'; });
+      } catch (e) {
+        msg(erroreId, e.rete ? MSG_RETE : (e.message || "Non siamo riusciti a mandarti l'email. Riprova tra qualche minuto."));
+      } finally {
+        stato.inviandoEmail = false;
+        aggiornaEmailBtn(rimasti());
+      }
+    }
+    el(p + 'ReinviaBtn')?.addEventListener('click', async () => {
+      const b = el(p + 'ReinviaBtn');
+      if (b.disabled) return;
+      mostraBox();   // chi chiede un altro codice non ha ricevuto il primo
+      b.disabled = true; b.textContent = 'Invio in corso…';
+      msg(erroreId, '');
+      try {
+        const r = await reinvia(stato.phone);
+        if (r && r.sms_inviato === false) { scriviInfo(false); b.disabled = false; b.textContent = 'Invia di nuovo'; }
+        else { scriviInfo(true); msg(erroreId, '✓ Nuovo codice inviato via SMS.', true); avviaConto(); }
+      } catch (e) {
+        msg(erroreId, e.rete ? MSG_RETE : (e.message || 'Invio del codice non riuscito. Riprova tra qualche minuto.'));
+        b.disabled = false; b.textContent = 'Invia di nuovo';
+      }
+    });
+    return {
+      avvia(phone, email, smsInviato) {
+        stato.phone = phone; stato.email = email || ''; stato.fine = 0; stato.inviandoEmail = false;
+        scriviInfo(smsInviato);
+        scriviBox();
+        const ok = el(p + 'EmailOk'); if (ok) ok.style.display = 'none';
+        const riga = el(p + 'Riga'); if (riga) riga.style.display = '';
+        const box = el(p + 'Aiuto'); if (box) box.style.display = 'none';
+        if (smsInviato === false) {
+          ferma();
+          const b = el(p + 'ReinviaBtn'); if (b) { b.disabled = false; b.textContent = 'Invia di nuovo'; }
+          mostraBox();
+        } else avviaConto();
+      },
+      ferma,
+    };
+  }
+
+  // ---------- Menu in alto: «Accedi · Registrati» oppure l'omino con il nome ----------
+  const OMINO = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6.5 8-6.5s8 2.5 8 6.5"/></svg>';
+  function aggiornaMenu() {
+    const ctas = document.querySelector('header.nav .nav-ctas');
+    const a = leggi();
+    if (!ctas || !a) return;
+    const nome = primoNome(a.nome) || 'Il mio account';
+    ctas.querySelectorAll('.nav-cta, .nav-drop-cta').forEach((x) => x.remove());
+    const link = document.createElement('a');
+    link.href = 'account.html';
+    link.className = 'nav-utente';
+    link.innerHTML = OMINO + '<span class="nav-utente-nome"></span>';
+    link.querySelector('.nav-utente-nome').textContent = nome;
+    link.title = 'Il mio account';
+    ctas.prepend(link);
+  }
+  // Prima di menu-mobile.js (che legge i pulsanti per il menu ☰): questo script è caricato prima
+  // Lo script è in fondo alla pagina: l'header è già letto. Va aggiornato SUBITO, prima di menu-mobile.js
+  // (defer: gira prima di DOMContentLoaded) che copia i pulsanti nel menu ☰ del telefono.
+  if (document.querySelector('header.nav')) aggiornaMenu();
+  else document.addEventListener('DOMContentLoaded', aggiornaMenu);
+
+  window.Lab = {
+    API_URL, IN_LOCALE, ASSISTENZA, CHIAVE_NUOVO, MSG_RETE, REGEX_EMAIL,
+    el, leggi, salva, aggiorna, cancella, api, conAccesso, AccessoScaduto,
+    normalizzaTelefono, pulisciEmail, msg, attesa, escHtml, primoNome, caselleCodice, creaAiutoCodice,
+  };
+})();

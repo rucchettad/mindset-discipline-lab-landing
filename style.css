@@ -466,3 +466,12 @@
 .chi-link{ display:flex; flex-wrap:wrap; gap:12px 22px; margin-top:22px; }
 .chi-link a{ display:inline-flex; align-items:center; gap:8px; color:var(--copper-bright); text-decoration:none; font-size:15px; transition:color .15s; }
 .chi-link a:hover{ color:#8cc2ff; text-decoration:underline; text-underline-offset:3px; }
+
+/* 28/11/2026 account unico: omino con il nome in alto (al posto di Accedi e Registrati, dopo l'accesso al Lab) */
+.nav-utente{
+  display:inline-flex; align-items:center; gap:7px; padding:8px 14px; border-radius:6px; text-decoration:none;
+  border:1px solid var(--wire); color:var(--paper); font-family:'DM Sans',sans-serif; font-size:13px; font-weight:500; white-space:nowrap;
+}
+.nav-utente:hover{ border-color:var(--copper); }
+.nav-utente-nome{ max-width:130px; overflow:hidden; text-overflow:ellipsis; }
+@media (max-width:480px){ .nav-utente{ padding:7px 10px; font-size:12px; } .nav-utente-nome{ max-width:80px; } }

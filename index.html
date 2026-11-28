@@ -54,7 +54,7 @@
 
 <link rel="icon" type="image/x-icon" href="favicon.ico">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=20261121">
+<link rel="stylesheet" href="style.css?v=20261128">
 <style>
   /* Percorso "Tutto parte da una decisione" accanto al paragrafo sul preflop (solo da PC) */
   .preflop-statement{ position:relative; }
@@ -210,16 +210,11 @@
       </div>
       <a href="glossario.html">Glossario</a>
     </nav>
-    <!-- 21/11/2026: due app, ognuna con il suo account → Accedi e Registrati a tendina (sempre prima Mental Game Check) -->
+    <!-- 28/11/2026 account unico: un solo account per tutte le app → Accedi e Registrati senza tendina.
+         Dopo l'accesso js/lab-account.js li sostituisce con l'omino e il nome (→ Il mio account). -->
     <div class="nav-ctas">
-      <div class="nav-drop nav-drop-cta">
-        <button type="button" class="nav-cta nav-drop-btn" aria-haspopup="true">Accedi <span class="nav-drop-freccia" aria-hidden="true">▾</span></button>
-        <div class="nav-drop-menu"><a href="https://mentalgamecheck.com/" target="_blank" rel="noopener">Mental Game Check</a><a href="https://pokerrange.online/" target="_blank" rel="noopener">Poker Range</a></div>
-      </div>
-      <div class="nav-drop nav-drop-cta">
-        <button type="button" class="nav-cta nav-cta-primary nav-drop-btn" aria-haspopup="true">Registrati <span class="nav-drop-freccia" aria-hidden="true">▾</span></button>
-        <div class="nav-drop-menu"><a href="https://mentalgamecheck.com/accesso.html?registrati" target="_blank" rel="noopener">Mental Game Check</a><a href="https://pokerrange.online/?registrati" target="_blank" rel="noopener">Poker Range</a></div>
-      </div>
+      <a href="accedi.html" class="nav-cta">Accedi</a>
+      <a href="registrati.html" class="nav-cta nav-cta-primary">Registrati</a>
     </div>
   </div>
 </header>
@@ -418,6 +413,7 @@
 </script>
 <script src="glossario.js?v=1" defer></script>
 <script>try{navigator.sendBeacon('https://poker-range-api-production.up.railway.app/api/visita/'+(location.pathname.split('/').pop().replace('.html','')||'index'))}catch(e){}</script>
-<script src="menu-mobile.js?v=2" defer></script>
+<script src="js/lab-account.js?v=1"></script>
+<script src="menu-mobile.js?v=3" defer></script>
 </body>
 </html>

@@ -1,0 +1,93 @@
+/* Mindset & Discipline Lab — pagine dell'account (Registrati, Accedi, Password, Il mio account)
+   Grafica approvata da Danilo il 28/11/2026. Colori e caratteri vengono da style.css. */
+
+.acc{ padding:56px 0 80px; }
+.acc-card{
+  max-width:420px; margin:0 auto; background:var(--ink-panel); border:1px solid rgba(88,166,255,0.18);
+  border-radius:14px; padding:28px 26px 24px; box-shadow:0 24px 60px -30px rgba(0,0,0,0.8);
+}
+.acc-card.larga{ max-width:560px; }
+.acc-card h1{ font-size:28px; color:var(--paper); margin:0 0 18px; }
+.acc-card .sotto{ color:var(--muted); font-size:14.5px; margin:-10px 0 18px; }
+.acc-card p.testo{ color:var(--muted); font-size:14.5px; margin:0 0 16px; }
+.acc-card p.testo b{ color:var(--paper); }
+.vista[hidden]{ display:none !important; }
+
+.campo{
+  display:block; width:100%; margin:0 0 10px; padding:11px 13px; font:inherit; font-size:15px;
+  color:var(--paper); background:var(--ink-deep); border:1px solid rgba(230,238,247,0.14); border-radius:8px;
+}
+.campo:focus{ outline:none; border-color:var(--copper-bright); }
+.campo::placeholder{ color:#6f7b8c; }
+.campo-pw{ position:relative; }
+.campo-pw .campo{ padding-right:74px; }
+.campo-pw button{ position:absolute; right:8px; top:8px; background:none; border:0; color:var(--copper-bright); font:inherit; font-size:13px; cursor:pointer; padding:4px 6px; }
+
+.nota{ font-size:12.5px; color:var(--muted); margin:-4px 0 12px; line-height:1.45; }
+.nota.centro{ text-align:center; margin:8px 0 14px; }
+.nota a, .acc-card a{ color:var(--copper-bright); }
+.sep{ display:flex; align-items:center; gap:10px; color:var(--muted); font-size:12.5px; margin:14px 0 14px; }
+.sep::before, .sep::after{ content:''; flex:1; height:1px; background:var(--wire); }
+
+.chk{ display:flex; gap:9px; align-items:flex-start; font-size:13px; color:#c9d2e3; margin:4px 0 16px; cursor:pointer; }
+.chk input{ margin-top:3px; accent-color:var(--copper); width:15px; height:15px; flex:none; }
+
+.btn-acc{
+  display:block; width:100%; padding:12px; border:0; border-radius:8px; cursor:pointer;
+  font:inherit; font-size:15px; font-weight:600; background:var(--copper); color:#fff; text-align:center; text-decoration:none;
+}
+.btn-acc:hover{ background:var(--copper-hover); }
+.btn-acc:disabled{ opacity:.6; cursor:default; }
+.btn-acc.chiaro{ background:transparent; border:1px solid rgba(230,238,247,0.16); color:var(--paper); font-weight:500; }
+.btn-acc.chiaro:hover{ border-color:var(--copper); }
+.btn-google{
+  display:flex; align-items:center; justify-content:center; gap:10px; width:100%; padding:11px; border-radius:8px; cursor:pointer;
+  background:#fff; color:#1a1a1a; border:0; font:inherit; font-size:15px; font-weight:600;
+}
+.link{ background:none; border:0; padding:0; font:inherit; font-size:13.5px; color:var(--copper-bright); cursor:pointer; text-decoration:none; }
+.link:disabled{ color:var(--muted); cursor:default; }
+.riga-link{ text-align:center; font-size:13.5px; color:var(--muted); margin:16px 0 0; }
+.dx{ text-align:right; margin:-2px 0 14px; }
+.sotto-btn{ text-align:center; font-size:13px; color:#c9d2e3; margin:12px 0 0; }
+
+.msg-errore{ display:none; color:#ff8a8a; font-size:13.5px; margin:10px 0 0; line-height:1.45; }
+.msg-errore.ok{ color:#34d399; }
+.msg-errore a{ color:var(--copper-bright); }
+.msg-attesa{ display:none; color:var(--muted); font-size:13px; margin:10px 0 0; }
+
+/* Codice di 6 cifre */
+.codice{ display:flex; gap:8px; justify-content:center; margin:0 0 16px; }
+.codice input{
+  width:44px; height:52px; text-align:center; font:inherit; font-size:22px; color:var(--paper);
+  background:var(--ink-deep); border:1px solid rgba(230,238,247,0.16); border-radius:8px;
+}
+.codice input:focus{ outline:none; border-color:var(--copper-bright); }
+@media (max-width:400px){ .codice{ gap:6px; } .codice input{ width:38px; height:48px; } }
+.aiuto-ok{ display:none; color:#34d399; font-size:13.5px; margin:0 0 14px; }
+.aiuto-box{ display:none; margin:16px 0 0; padding:12px 14px; border:1px solid var(--wire); border-radius:10px; font-size:13px; color:var(--muted); }
+.aiuto-box h4{ margin:0 0 6px; font-size:14px; color:var(--paper); font-family:'DM Sans',sans-serif; font-weight:600; }
+.aiuto-box ul{ margin:0; padding-left:18px; }
+.aiuto-box li{ margin:0 0 8px; }
+.aiuto-email-btn{ display:block; margin:6px 0 0; padding:7px 10px; border-radius:7px; border:1px solid rgba(88,166,255,0.4); background:transparent; color:var(--copper-bright); font:inherit; font-size:13px; cursor:pointer; }
+.aiuto-email-btn:disabled{ opacity:.55; cursor:default; }
+
+/* Il mio account */
+.acc-testa{ display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
+.acc-esci{ font-size:13px; color:var(--muted); background:none; border:0; cursor:pointer; font:inherit; }
+.acc-esci:hover{ color:var(--paper); }
+.acc-chi{ color:var(--muted); font-size:14.5px; margin:-10px 0 20px; word-break:break-word; }
+.acc-etichetta-sez{ color:var(--muted); font-size:12.5px; margin:0 0 8px; }
+.avviso-ok{ background:rgba(52,211,153,0.10); border:1px solid rgba(52,211,153,0.35); border-radius:10px; padding:12px 14px; margin:0 0 20px; }
+.avviso-ok b{ display:block; color:#7fe0b4; font-weight:600; margin-bottom:2px; }
+.avviso-ok span{ color:#cdeee0; font-size:14px; }
+.app-card{ border:1px solid rgba(230,238,247,0.12); border-radius:12px; padding:14px 16px; margin:0 0 10px; }
+.app-testa{ display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.app-nome{ font-weight:600; color:var(--paper); font-size:16px; }
+.app-riga{ color:var(--muted); font-size:14px; margin:4px 0 12px; }
+.app-btn{ display:flex; gap:8px; }
+.app-btn .btn-acc{ padding:9px; font-size:14px; }
+.etichetta{ font-size:12px; border-radius:6px; padding:2px 9px; white-space:nowrap; }
+.etichetta.prova{ background:rgba(88,166,255,0.14); color:#9fc3ff; }
+.etichetta.attivo{ background:rgba(52,211,153,0.13); color:#7fe0b4; }
+.etichetta.attenzione{ background:rgba(243,198,107,0.13); color:#f3c66b; }
+.etichetta.scaduta{ background:rgba(255,138,138,0.13); color:#ff9a9a; }
