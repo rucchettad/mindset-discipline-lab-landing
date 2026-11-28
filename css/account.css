@@ -94,3 +94,9 @@ body > section.acc{ flex:1 0 auto; }
 .etichetta.attivo{ background:rgba(52,211,153,0.13); color:#7fe0b4; }
 .etichetta.attenzione{ background:rgba(243,198,107,0.13); color:#f3c66b; }
 .etichetta.scaduta{ background:rgba(255,138,138,0.13); color:#ff9a9a; }
+
+/* «Continua con Google» (passo 5): pulsante ufficiale di Google al posto del nostro dopo il primo tocco;
+   il separatore «oppure … con email» diventa il link che riapre il modulo dell'email */
+.gis{ display:none; justify-content:center; min-height:44px; margin:0 0 4px; }
+.sep.sep-link{ cursor:pointer; color:var(--copper-bright); }
+.sep.sep-link:hover{ text-decoration:underline; }

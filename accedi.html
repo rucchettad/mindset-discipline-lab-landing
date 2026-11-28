@@ -9,7 +9,7 @@
 <link rel="icon" type="image/x-icon" href="favicon.ico">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="style.css?v=20261128b">
-<link rel="stylesheet" href="css/account.css?v=2">
+<link rel="stylesheet" href="css/account.css?v=3">
 </head>
 <body>
 <header class="nav">
@@ -44,10 +44,11 @@
       <form class="vista" id="vAccesso" novalidate>
         <h1>Accedi</h1>
         <div class="msg-errore ok" id="accInfo" role="status"></div>
-        <!-- Google: si attiva con il passo 5 (Google Cloud e Supabase per il dominio del Lab) -->
+        <!-- Google (passo 5, 28/11/2026): js/lab-google.js -->
         <div class="solo-google" hidden>
+          <div class="gis" id="googleLoginGis"></div>
           <button type="button" class="btn-google" id="googleLoginBtn"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.2C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.9l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.1 1.4-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>Continua con Google</button>
-          <div class="sep">oppure accedi con email</div>
+          <div class="sep" id="loginSep">oppure accedi con email</div>
         </div>
         <input class="campo" id="loginEmail" type="email" placeholder="Email" autocomplete="email">
         <div class="campo-pw"><input class="campo" id="loginPassword" type="password" placeholder="Password" autocomplete="current-password"><button type="button" data-mostra="loginPassword">Mostra</button></div>
@@ -77,7 +78,8 @@
 </script>
 <script>try{navigator.sendBeacon('https://poker-range-api-production.up.railway.app/api/visita/'+(location.pathname.split('/').pop().replace('.html','')||'index'))}catch(e){}</script>
 <script src="js/lab-account.js?v=2"></script>
-<script src="js/accedi.js?v=1"></script>
+<script src="js/lab-google.js?v=1"></script>
+<script src="js/accedi.js?v=2"></script>
 <script src="menu-mobile.js?v=4" defer></script>
 </body>
 </html>

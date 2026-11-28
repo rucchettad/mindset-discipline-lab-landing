@@ -68,4 +68,19 @@
       el('loginBtn').disabled = false;
     }
   });
+
+  // ===== CONTINUA CON GOOGLE (passo 5, 28/11/2026) =====
+  // Dall'accesso non si crea l'account: senza account → «Registrati». Account Google senza numero (registrazione
+  // lasciata a metà) → messaggio approvato «La registrazione non è stata completata. Completala da qui».
+  window.LabGoogle.avvia({
+    modo: 'login', bottone: 'googleLoginBtn', box: 'googleLoginGis', sep: 'loginSep',
+    nascondi: ['#vAccesso > .campo', '#vAccesso > .campo-pw', '#vAccesso > p.dx', '#loginBtn'],
+    errore: (t) => { msg('accInfo', ''); msg('loginError', t); },
+    erroreHtml: (h) => { msg('accInfo', ''); mostraErrore(h); },
+    telefono: () => {
+      window.LabGoogle.dimentica();
+      window.LabGoogle.azzera();
+      mostraErrore('La registrazione non è stata completata. <a href="registrati.html">Completala da qui</a>');
+    },
+  });
 })();

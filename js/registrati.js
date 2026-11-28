@@ -16,7 +16,7 @@
   if (L.leggi()) { location.replace('account.html'); return; }
 
   function vista(id) {
-    ['vReg', 'vOtp'].forEach((v) => { el(v).hidden = v !== id; });
+    ['vReg', 'vOtp', 'vGTel'].forEach((v) => { el(v).hidden = v !== id; });
     window.scrollTo({ top: 0 });
   }
   document.querySelectorAll('[data-mostra]').forEach((b) => b.addEventListener('click', () => {
@@ -35,7 +35,8 @@
     };
   }
 
-  let inAttesa = null;   // { phone, email, password, nome } solo in memoria fino all'accesso
+  let inAttesa = null;
+  let google = null;     // { session, nome, phone } dopo «Continua con Google», fino alla verifica del numero   // { phone, email, password, nome } solo in memoria fino all'accesso
   const codice = L.caselleCodice('otpCodice');
 
   el('vReg').addEventListener('submit', async (e) => {
@@ -69,7 +70,8 @@
 
   function tornaAlModulo() {
     aiuto.ferma();
-    msg('otpError', ''); msg('regError', '');
+    msg('otpError', ''); msg('regError', ''); msg('gTelError', '');
+    if (google) { vista('vGTel'); el('gTelPhone').focus(); return; }
     vista('vReg');
     el('regPhone').focus();
   }
@@ -77,8 +79,10 @@
 
   const aiuto = L.creaAiutoCodice('otp', {
     erroreId: 'otpError',
-    reinvia: () => L.api('/api/send-otp-registration', dati()),   // il modulo è ancora compilato
-    inviaEmail: (phone) => L.api('/api/send-otp-email', { phone_number: phone }),
+    reinvia: (phone) => google
+      ? L.api('/api/google-send-otp', { access_token: google.session.access_token, phone_number: phone })
+      : L.api('/api/send-otp-registration', dati()),   // il modulo è ancora compilato
+    inviaEmail: (phone) => L.api('/api/send-otp-email', google ? { phone_number: phone, access_token: google.session.access_token } : { phone_number: phone }),
     modificaNumero: tornaAlModulo,
   });
 
@@ -86,6 +90,7 @@
     e.preventDefault();
     const c = codice.valore();
     if (!/^\d{6}$/.test(c)) { msg('otpError', 'Inserisci il codice di 6 cifre che hai ricevuto.'); return; }
+    if (google) { await confermaGoogle(c); return; }
     if (!inAttesa) { tornaAlModulo(); return; }
     msg('otpError', '');
     attesa('otpLoading', true);
@@ -114,4 +119,84 @@
       location.replace('accedi.html?creato=1');
     }
   });
+
+  // ===== CONTINUA CON GOOGLE (passo 5, 28/11/2026) =====
+  // Chi si registra con Google: Google → (se manca) numero di cellulare → codice (schermata 2) → Il mio account.
+  // origine 'lab' alla verifica: account senza prove (la prova parte al primo accesso a ogni app).
+  window.LabGoogle.avvia({
+    modo: 'registrazione', bottone: 'googleRegBtn', box: 'googleRegGis', sep: 'regSep',
+    nascondi: ['#vReg > .campo', '#vReg > .campo-pw', '#vReg > p.nota', '#vReg > .chk', '#regBtn'],
+    errore: (t) => msg('regError', t),
+    erroreHtml: (h) => { const e = el('regError'); e.innerHTML = h; e.classList.remove('ok'); e.style.display = 'block'; },
+    telefono: (session, nuovo, nome) => {
+      google = { session, nome, phone: null };
+      el('gTelTitolo').textContent = nuovo ? 'Completa la registrazione' : 'Verifica il tuo numero';
+      el('gTelTesto').textContent = nuovo
+        ? 'Ultimo passo: il tuo numero di cellulare. Ti mandiamo un codice di 6 cifre via SMS.'
+        : 'Per continuare serve, una sola volta, la verifica del tuo numero di cellulare. Ti mandiamo un codice di 6 cifre via SMS.';
+      el('gTelPhone').value = '';
+      msg('gTelError', '');
+      vista('vGTel');
+      el('gTelPhone').focus();
+    },
+  });
+
+  el('vGTel').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!google) { vista('vReg'); return; }
+    const phone = L.normalizzaTelefono(el('gTelPhone').value);
+    if (!phone) { msg('gTelError', 'Inserisci il tuo numero di cellulare.'); return; }
+    msg('gTelError', '');
+    attesa('gTelLoading', true);
+    el('gTelBtn').disabled = true;
+    try {
+      const r = await L.api('/api/google-send-otp', { access_token: google.session.access_token, phone_number: phone });
+      google.phone = phone;
+      codice.svuota();
+      msg('otpError', '');
+      el('otpBtn').disabled = false;
+      vista('vOtp');
+      aiuto.avvia(phone, (google.session.user && google.session.user.email) || '', r.sms_inviato);
+      codice.fuoco();
+    } catch (err) {
+      msg('gTelError', err.rete ? L.MSG_RETE : (err.message || 'Invio del codice non riuscito. Riprova tra qualche minuto.'));
+    } finally {
+      attesa('gTelLoading', false);
+      el('gTelBtn').disabled = false;
+    }
+  });
+  el('gTelAnnulla').addEventListener('click', () => {
+    aiuto.ferma();
+    google = null;
+    window.LabGoogle.dimentica();
+    window.LabGoogle.azzera();
+    msg('regError', '');
+    vista('vReg');
+  });
+
+  async function confermaGoogle(c) {
+    if (!google.phone) { vista('vGTel'); return; }
+    msg('otpError', '');
+    attesa('otpLoading', true);
+    el('otpBtn').disabled = true;
+    try {
+      await L.api('/api/google-verify-otp', { access_token: google.session.access_token, phone_number: google.phone, otp_code: c, origine: 'lab' });
+    } catch (err) {
+      attesa('otpLoading', false);
+      el('otpBtn').disabled = false;
+      msg('otpError', err.rete ? L.MSG_RETE : (err.message || 'Verifica del codice non riuscita. Riprova.'));
+      return;
+    }
+    aiuto.ferma();
+    const { session, nome } = google;
+    google = null;
+    try {
+      const d = await L.api('/api/lab/login-google', { access_token: session.access_token, refresh_token: session.refresh_token, modo: 'registrazione' });
+      window.LabGoogle.dimentica();
+      window.LabGoogle.entra(d, nome, true);
+    } catch (err) {
+      window.LabGoogle.dimentica();
+      location.replace('accedi.html?creato=1');
+    }
+  }
 })();
