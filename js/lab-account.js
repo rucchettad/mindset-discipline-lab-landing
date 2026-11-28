@@ -252,23 +252,66 @@
     };
   }
 
-  // ---------- Menu in alto: «Accedi · Registrati» oppure l'omino con il nome ----------
+  // ---------- Menu in alto: «Accedi · Registrati» oppure l'omino con il nome e la sua tendina ----------
+  // Tendina (decisa con Danilo il 28/11, 23:24): email in grigio, Il mio account, le app (scheda nuova), Esci.
+  // Le app arrivano dall'ultima visita a «Il mio account» (così una app nuova compare da sola);
+  // prima di quella visita si usano le due di oggi.
+  const APP_PREDEFINITE = [
+    { nome: 'Poker Range', url: 'https://pokerrange.online/' },
+    { nome: 'Mental Game Check', url: 'https://mentalgamecheck.com/' },
+  ];
   const OMINO = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6.5 8-6.5s8 2.5 8 6.5"/></svg>';
+  function voce(testo, href, extra) {
+    const a = document.createElement('a');
+    a.href = href;
+    a.textContent = testo;
+    if (extra) Object.entries(extra).forEach(([k, v]) => a.setAttribute(k, v));
+    return a;
+  }
   function aggiornaMenu() {
     const ctas = document.querySelector('header.nav .nav-ctas');
     const a = leggi();
     if (!ctas || !a) return;
-    const nome = primoNome(a.nome) || 'Il mio account';
     ctas.querySelectorAll('.nav-cta, .nav-drop-cta').forEach((x) => x.remove());
-    const link = document.createElement('a');
-    link.href = 'account.html';
-    link.className = 'nav-utente';
-    link.innerHTML = OMINO + '<span class="nav-utente-nome"></span>';
-    link.querySelector('.nav-utente-nome').textContent = nome;
-    link.title = 'Il mio account';
-    ctas.prepend(link);
+
+    const wrap = document.createElement('div');
+    wrap.className = 'nav-utente-wrap';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'nav-utente';
+    btn.setAttribute('aria-haspopup', 'true');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.innerHTML = OMINO + '<span class="nav-utente-nome"></span><span class="nav-drop-freccia" aria-hidden="true">▾</span>';
+    btn.querySelector('.nav-utente-nome').textContent = primoNome(a.nome) || 'Il mio account';
+
+    const menu = document.createElement('div');
+    menu.className = 'nav-utente-menu';
+    if (a.email) { const e = document.createElement('div'); e.className = 'nav-utente-email'; e.textContent = a.email; menu.appendChild(e); }
+    menu.appendChild(voce('Il mio account', 'account.html', { 'data-voce': 'account' }));
+    const tit = document.createElement('div'); tit.className = 'nav-utente-sez'; tit.textContent = 'Le tue app'; menu.appendChild(tit);
+    const app = Array.isArray(a.app) && a.app.length ? a.app : APP_PREDEFINITE;
+    app.forEach((x) => { if (x && x.url) menu.appendChild(voce(x.nome + ' ↗', x.url, { target: '_blank', rel: 'noopener', 'data-voce': 'app' })); });
+    const esci = voce('Esci', '#', { 'data-esci': '', 'data-voce': 'esci' });
+    esci.className = 'nav-utente-esci';
+    menu.appendChild(esci);
+
+    wrap.appendChild(btn);
+    wrap.appendChild(menu);
+    ctas.prepend(wrap);
+
+    const apri = (si) => { wrap.classList.toggle('aperto', si); btn.setAttribute('aria-expanded', si ? 'true' : 'false'); };
+    btn.addEventListener('click', (e) => { e.stopPropagation(); apri(!wrap.classList.contains('aperto')); });
+    document.addEventListener('click', (e) => { if (!wrap.contains(e.target)) apri(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') apri(false); });
   }
-  // Prima di menu-mobile.js (che legge i pulsanti per il menu ☰): questo script è caricato prima
+  // «Esci» (tendina, menu ☰ del telefono, pagina Il mio account): toglie l'accesso al Lab da questo browser
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest && e.target.closest('[data-esci]');
+    if (!t) return;
+    e.preventDefault();
+    cancella();
+    location.href = 'index.html';
+  });
   // Lo script è in fondo alla pagina: l'header è già letto. Va aggiornato SUBITO, prima di menu-mobile.js
   // (defer: gira prima di DOMContentLoaded) che copia i pulsanti nel menu ☰ del telefono.
   if (document.querySelector('header.nav')) aggiornaMenu();

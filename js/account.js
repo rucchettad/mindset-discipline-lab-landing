@@ -89,7 +89,7 @@
   async function carica() {
     try {
       const d = await L.conAccesso('/api/lab/account', {});
-      L.aggiorna({ nome: d.nome || '', email: d.email || '' });
+      L.aggiorna({ nome: d.nome || '', email: d.email || '', app: (d.app || []).map((x) => ({ nome: x.nome, url: x.url })) });
       const n = document.querySelector('.nav-utente-nome');
       if (n) n.textContent = L.primoNome(d.nome) || 'Il mio account';
       disegna(d);
