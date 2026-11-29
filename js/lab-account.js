@@ -19,8 +19,8 @@
   const API_URL = IN_LOCALE
     ? 'https://poker-range-api-staging-staging.up.railway.app'
     : 'https://api.mindsetdisciplinelab.com';
-  // ⏳ Email di assistenza del Lab da decidere: per ora quella di Poker Range
-  const ASSISTENZA = 'assistenza@pokerrange.online';
+  // Assistenza del Lab (29/11/2026): inoltro Namecheap verso la Gmail di Danilo, etichetta in Gmail
+  const ASSISTENZA = 'assistenza@mindsetdisciplinelab.com';
   const SMS_MITTENTE = 'PokerRange';   // mittente degli SMS del server (routes/auth.js)
   const CHIAVE = 'lab_accesso';        // { access, refresh, email, nome }
   const CHIAVE_NUOVO = 'lab_account_creato';   // avviso «Account creato» in Il mio account (una volta)
