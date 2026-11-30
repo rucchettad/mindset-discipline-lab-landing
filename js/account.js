@@ -44,6 +44,9 @@
         vai.href = app.accesso;
         vai.textContent = app.vai;
         vai.style.display = 'inline-block';
+        // 30/11: scritta bianca come «Crea account» (dentro l'avviso i link prendevano il colore azzurro)
+        vai.style.color = '#fff';
+        vai.style.textDecoration = 'none';
         vai.style.marginTop = '12px';
         el('avvisoCreato').append(riga, vai);
       }
