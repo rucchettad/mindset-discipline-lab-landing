@@ -70,7 +70,8 @@
     },
     'mental': {
       riga: 'Il Mental Game Check fa parte di Mindset & Discipline Lab: ti registri una volta sola ed entri in tutte le sue app.',
-      accesso: 'https://mentalgamecheck.com/accesso.html',
+      // 30/11: sul PC (localhost) l'anteprima del Mental (AVVIA-MENTAL.bat: pagina 8090, server 3100 sul database di prova)
+      accesso: IN_LOCALE ? 'http://localhost:8090/accesso.html' : 'https://mentalgamecheck.com/accesso.html',
       inApp: 'Nel Mental Game Check',
       vai: 'Vai al Mental Game Check',
     },
