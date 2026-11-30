@@ -36,6 +36,7 @@
   }
   // Campo Email evidenziato (email non accettata): l'evidenza sparisce appena si corregge
   el('regEmail').addEventListener('input', () => el('regEmail').classList.remove('evidenzia'));
+  el('regPhone').addEventListener('input', () => el('regPhone').classList.remove('evidenzia'));
 
   function vista(id) {
     ['vReg', 'vOtp', 'vGTel'].forEach((v) => { el(v).hidden = v !== id; });
@@ -123,13 +124,16 @@
     } catch (err) {
       attesa('otpLoading', false);
       el('otpBtn').disabled = false;
-      if (err.campo === 'email') {   // 30/11: email non accettata → di nuovo il modulo, sul campo Email
+      // 30/11: email non accettata (campo 'email') o numero già collegato a un account (campo 'numero')
+      // → di nuovo il modulo, con il messaggio e il campo evidenziato («Accedi» è qui sotto)
+      if (err.campo === 'email' || err.campo === 'numero') {
         aiuto.ferma();
         inAttesa = null;
         vista('vReg');
         msg('regError', err.message);
-        el('regEmail').classList.add('evidenzia');
-        el('regEmail').focus();
+        const campo = el(err.campo === 'email' ? 'regEmail' : 'regPhone');
+        campo.classList.add('evidenzia');
+        campo.focus();
         return;
       }
       msg('otpError', err.rete ? L.MSG_RETE : (err.message || 'Verifica del codice non riuscita. Riprova.'));
