@@ -22,7 +22,11 @@
   const codiceApp = new URLSearchParams(location.search).get('app');
   const partenza = L.appPartenza(codiceApp);
   if (partenza) {
-    el('regApp').textContent = partenza.riga;
+    // Nome dell'app in grassetto (la riga comincia sempre con il nome: «Poker Range …» / «Il Mental Game Check …»)
+    const nomeApp = partenza.riga.split(' fa parte di ')[0];
+    const grassetto = document.createElement('b');
+    grassetto.textContent = nomeApp;
+    el('regApp').replaceChildren(grassetto, document.createTextNode(partenza.riga.slice(nomeApp.length)));
     el('regApp').hidden = false;
     el('regAccedi').href = partenza.accesso;
   }
