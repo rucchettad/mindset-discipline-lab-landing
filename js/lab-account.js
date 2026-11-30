@@ -51,10 +51,31 @@
       const err = new Error((r.json && r.json.error) || 'Errore server');
       err.status = r.res.status;
       if (r.json && r.json.nuovo !== undefined) err.nuovo = !!r.json.nuovo;
+      if (r.json && r.json.campo) err.campo = r.json.campo;   // 30/11: campo da correggere (es. 'email')
       throw err;
     }
     return r.json || {};
   }
+
+  // ---------- App di partenza: chi si registra arrivando da un'app (30/11/2026, testi approvati da Danilo) ----------
+  // registrati.html?app=poker-range | ?app=mental. Solo questo elenco: qualunque altro valore viene ignorato
+  // (nessuno può usare il link per mandare l'utente su un sito estraneo).
+  const APP_PARTENZA = {
+    'poker-range': {
+      riga: 'Poker Range fa parte di Mindset & Discipline Lab: ti registri una volta sola ed entri in tutte le sue app.',
+      accesso: 'https://pokerrange.online/',
+      inApp: 'In Poker Range',
+      vai: 'Vai a Poker Range',
+    },
+    'mental': {
+      riga: 'Il Mental Game Check fa parte di Mindset & Discipline Lab: ti registri una volta sola ed entri in tutte le sue app.',
+      accesso: 'https://mentalgamecheck.com/accesso.html',
+      inApp: 'Nel Mental Game Check',
+      vai: 'Vai al Mental Game Check',
+    },
+  };
+  const CHIAVE_PARTENZA = 'lab_app_partenza';   // { app, google } fino all'avviso «Account creato»
+  function appPartenza(codice) { return Object.prototype.hasOwnProperty.call(APP_PARTENZA, codice) ? APP_PARTENZA[codice] : null; }
   class AccessoScaduto extends Error { constructor() { super(''); this.name = 'AccessoScaduto'; } }
   async function rinnova() {
     const a = leggi();
@@ -318,7 +339,7 @@
   else document.addEventListener('DOMContentLoaded', aggiornaMenu);
 
   window.Lab = {
-    API_URL, IN_LOCALE, ASSISTENZA, CHIAVE_NUOVO, MSG_RETE, REGEX_EMAIL,
+    API_URL, IN_LOCALE, ASSISTENZA, CHIAVE_NUOVO, CHIAVE_PARTENZA, appPartenza, MSG_RETE, REGEX_EMAIL,
     el, leggi, salva, aggiorna, cancella, api, conAccesso, AccessoScaduto,
     normalizzaTelefono, pulisciEmail, msg, attesa, escHtml, primoNome, caselleCodice, creaAiutoCodice,
   };

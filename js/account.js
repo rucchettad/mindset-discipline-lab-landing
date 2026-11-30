@@ -20,9 +20,33 @@
   // Avviso «Account creato»: solo la prima volta, subito dopo la registrazione
   try {
     const emailNuova = localStorage.getItem(L.CHIAVE_NUOVO);
+    // 30/11/2026: app da cui si è partiti (registrati.html?app=…); letta e tolta sempre, così non resta indietro
+    let partenza = null;
+    try { partenza = JSON.parse(localStorage.getItem(L.CHIAVE_PARTENZA) || 'null'); } catch (e2) { partenza = null; }
+    localStorage.removeItem(L.CHIAVE_PARTENZA);
     if (emailNuova) {
       localStorage.removeItem(L.CHIAVE_NUOVO);
       el('avvisoCreatoTesto').textContent = `Ti abbiamo mandato un'email di benvenuto a ${emailNuova}. Se non la trovi, controlla anche nella posta indesiderata.`;
+      // Arrivati da un'app: come entrarci e il pulsante per andarci (stessa scheda). Testi approvati il 30/11.
+      // DA TOGLIERE la riga «… entra con …» quando ci sarà l'accesso a un clic dal Lab alle app.
+      const app = partenza && L.appPartenza(partenza.app);
+      if (app) {
+        const riga = document.createElement('span');
+        riga.id = 'avvisoCreatoApp';
+        riga.style.display = 'block';
+        riga.style.marginTop = '6px';
+        riga.textContent = partenza.google
+          ? `${app.inApp} entra con «Continua con Google», usando lo stesso account Google.`
+          : `${app.inApp} entra con l'email e la password che hai appena scelto.`;
+        const vai = document.createElement('a');
+        vai.id = 'avvisoCreatoVai';
+        vai.className = 'btn-acc';
+        vai.href = app.accesso;
+        vai.textContent = app.vai;
+        vai.style.display = 'inline-block';
+        vai.style.marginTop = '12px';
+        el('avvisoCreato').append(riga, vai);
+      }
       el('avvisoCreato').hidden = false;
     }
   } catch (e) { /* niente */ }

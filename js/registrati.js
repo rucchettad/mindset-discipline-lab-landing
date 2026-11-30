@@ -15,6 +15,24 @@
   // Chi ha già fatto l'accesso al Lab non deve registrarsi di nuovo
   if (L.leggi()) { location.replace('account.html'); return; }
 
+  // ===== APP DI PARTENZA (30/11/2026, decisioni approvate da Danilo) =====
+  // registrati.html?app=poker-range | ?app=mental (solo l'elenco chiuso di lab-account.js; altro = pagina di sempre):
+  //  - riga sopra «Crea account»; - «Hai già un account? Accedi» porta all'accesso di quell'app;
+  //  - dopo la registrazione «Il mio account» mostra il pulsante «Vai a …» (lab_app_partenza).
+  const codiceApp = new URLSearchParams(location.search).get('app');
+  const partenza = L.appPartenza(codiceApp);
+  if (partenza) {
+    el('regApp').textContent = partenza.riga;
+    el('regApp').hidden = false;
+    el('regAccedi').href = partenza.accesso;
+  }
+  function ricordaPartenza(google) {
+    if (!partenza) return;
+    try { localStorage.setItem(L.CHIAVE_PARTENZA, JSON.stringify({ app: codiceApp, google: !!google })); } catch (e) { /* niente */ }
+  }
+  // Campo Email evidenziato (email non accettata): l'evidenza sparisce appena si corregge
+  el('regEmail').addEventListener('input', () => el('regEmail').classList.remove('evidenzia'));
+
   function vista(id) {
     ['vReg', 'vOtp', 'vGTel'].forEach((v) => { el(v).hidden = v !== id; });
     window.scrollTo({ top: 0 });
@@ -52,7 +70,7 @@
     attesa('regLoading', true);
     el('regBtn').disabled = true;
     try {
-      const r = await L.api('/api/send-otp-registration', d);
+      const r = await L.api('/api/send-otp-registration', { ...d, origine: 'lab' });   // origine: testi del Lab
       inAttesa = { phone: d.phone_number, email: d.email, password: d.password, nome: d.nome_cognome };
       codice.svuota();
       msg('otpError', '');
@@ -80,8 +98,8 @@
   const aiuto = L.creaAiutoCodice('otp', {
     erroreId: 'otpError',
     reinvia: (phone) => google
-      ? L.api('/api/google-send-otp', { access_token: google.session.access_token, phone_number: phone })
-      : L.api('/api/send-otp-registration', dati()),   // il modulo è ancora compilato
+      ? L.api('/api/google-send-otp', { access_token: google.session.access_token, phone_number: phone, origine: 'lab' })
+      : L.api('/api/send-otp-registration', { ...dati(), origine: 'lab' }),   // il modulo è ancora compilato
     inviaEmail: (phone) => L.api('/api/send-otp-email', google ? { phone_number: phone, access_token: google.session.access_token, origine: 'lab' } : { phone_number: phone, origine: 'lab' }),   // mittente del Lab
     modificaNumero: tornaAlModulo,
   });
@@ -101,6 +119,15 @@
     } catch (err) {
       attesa('otpLoading', false);
       el('otpBtn').disabled = false;
+      if (err.campo === 'email') {   // 30/11: email non accettata → di nuovo il modulo, sul campo Email
+        aiuto.ferma();
+        inAttesa = null;
+        vista('vReg');
+        msg('regError', err.message);
+        el('regEmail').classList.add('evidenzia');
+        el('regEmail').focus();
+        return;
+      }
       msg('otpError', err.rete ? L.MSG_RETE : (err.message || 'Verifica del codice non riuscita. Riprova.'));
       return;
     }
@@ -113,6 +140,7 @@
       const d = await L.api('/api/lab/login', { email, password });
       L.salva({ access: d.access_token, refresh: d.refresh_token, email: (d.user && d.user.email) || email, nome });
       try { localStorage.setItem(L.CHIAVE_NUOVO, email); } catch (e2) { /* niente */ }
+      ricordaPartenza(false);
       location.replace('account.html');
     } catch (err) {
       // L'account esiste già: in caso di problema si accede dalla pagina Accedi
@@ -150,7 +178,7 @@
     attesa('gTelLoading', true);
     el('gTelBtn').disabled = true;
     try {
-      const r = await L.api('/api/google-send-otp', { access_token: google.session.access_token, phone_number: phone });
+      const r = await L.api('/api/google-send-otp', { access_token: google.session.access_token, phone_number: phone, origine: 'lab' });
       google.phone = phone;
       codice.svuota();
       msg('otpError', '');
@@ -193,6 +221,7 @@
     try {
       const d = await L.api('/api/lab/login-google', { access_token: session.access_token, refresh_token: session.refresh_token, modo: 'registrazione' });
       window.LabGoogle.dimentica();
+      ricordaPartenza(true);
       window.LabGoogle.entra(d, nome, true);
     } catch (err) {
       window.LabGoogle.dimentica();
