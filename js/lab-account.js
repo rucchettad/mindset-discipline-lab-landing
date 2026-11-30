@@ -63,7 +63,8 @@
   const APP_PARTENZA = {
     'poker-range': {
       riga: 'Poker Range fa parte di Mindset & Discipline Lab: ti registri una volta sola ed entri in tutte le sue app.',
-      accesso: 'https://pokerrange.online/',
+      // 30/11: sul PC (localhost) l'anteprima di Poker Range (python -m http.server 5601 nella cartella del viewer)
+      accesso: IN_LOCALE ? 'http://localhost:5601/' : 'https://pokerrange.online/',
       inApp: 'In Poker Range',
       vai: 'Vai a Poker Range',
     },
