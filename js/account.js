@@ -164,7 +164,14 @@
       const box = el('avvisoPagamento');
       const t = el('avvisoPagamentoTitolo');
       const x = el('avvisoPagamentoTesto');
-      if (esito === 'ok') {
+      // 01/12: con la prova conservata (primo addebito più avanti) oggi non si paga nulla → «Abbonamento attivato»
+      const primo = /^\d{9,11}$/.test(q.get('primo') || '') ? new Date(Number(q.get('primo')) * 1000) : null;
+      if (esito === 'ok' && primo) {
+        box.className = 'avviso-ok';
+        t.textContent = 'Abbonamento attivato';
+        x.textContent = `Il tuo abbonamento al ${NOME_APP[app]} è attivo. Il primo addebito sarà il ${data(primo)}. Tra pochi minuti riceverai l'email di conferma.`;
+        attesaAbbonamento = app;
+      } else if (esito === 'ok') {
         box.className = 'avviso-ok';
         t.textContent = 'Pagamento completato';
         x.textContent = `Il tuo abbonamento al ${NOME_APP[app]} è attivo. Tra pochi minuti riceverai l'email di conferma.`;
