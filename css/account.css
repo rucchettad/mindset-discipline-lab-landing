@@ -83,12 +83,18 @@ body > section.acc{ flex:1 0 auto; }
 .avviso-ok{ background:rgba(52,211,153,0.10); border:1px solid rgba(52,211,153,0.35); border-radius:10px; padding:12px 14px; margin:0 0 20px; }
 .avviso-ok b{ display:block; color:#7fe0b4; font-weight:600; margin-bottom:2px; }
 .avviso-ok span{ color:#cdeee0; font-size:14px; }
+/* 01/12: «Pagamento non completato» (né verde né rosso) */
+.avviso-neutro{ background:rgba(230,238,247,0.04); border:1px solid rgba(230,238,247,0.16); border-radius:10px; padding:12px 14px; margin:0 0 20px; }
+.avviso-neutro b{ display:block; color:var(--paper); font-weight:600; margin-bottom:2px; }
+.avviso-neutro span{ color:#c9d2e3; font-size:14px; }
 .app-card{ border:1px solid rgba(230,238,247,0.12); border-radius:12px; padding:14px 16px; margin:0 0 10px; }
 .app-testa{ display:flex; justify-content:space-between; align-items:center; gap:10px; }
 .app-nome{ font-weight:600; color:var(--paper); font-size:16px; }
 .app-riga{ color:var(--muted); font-size:14px; margin:4px 0 12px; }
 .app-btn{ display:flex; gap:8px; }
 .app-btn .btn-acc{ padding:9px; font-size:14px; }
+/* 01/12: scritta bianca sul pulsante pieno («Abbonati»): dentro la scheda i link prendevano l'azzurro */
+.app-btn a.btn-acc:not(.chiaro){ color:#fff; text-decoration:none; }
 .etichetta{ font-size:12px; border-radius:6px; padding:2px 9px; white-space:nowrap; }
 .etichetta.prova{ background:rgba(88,166,255,0.14); color:#9fc3ff; }
 .etichetta.attivo{ background:rgba(52,211,153,0.13); color:#7fe0b4; }

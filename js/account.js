@@ -4,14 +4,21 @@
  *
  * Testi approvati da Danilo il 28/11/2026. Lo stato di ogni app arriva da /api/lab/account:
  *   non_iniziata · prova · abbonato · attivo · disdetto · in_sospeso · scaduta
- * Pagamenti: finché non sono collegati al Lab (punto 16) i pulsanti Abbonati / Gestisci abbonamento /
- * Riattiva / Aggiorna pagamento NON compaiono; al loro posto c'è «Apri» (nell'app si paga come oggi).
+ * Pagamenti: si accendono APP PER APP (APP_PAGABILI). 01/12/2026: solo «Abbonati» del Mental
+ * (porta /api/lab/crea-checkout). Gestisci abbonamento / Riattiva / Aggiorna pagamento NON compaiono ancora;
+ * per le altre app resta «Apri» (Poker Range si paga dalla sua app come oggi).
  * Una app nuova (es. Spin) compare da sola: la manda il server.
  */
 (function () {
   'use strict';
   const L = window.Lab, el = L.el;
-  const PAGAMENTI_ATTIVI = false;   // punto 16: si accende quando i pagamenti sono nel Lab
+  // 01/12/2026: app che si pagano dal Lab e pulsanti già collegati al server
+  const APP_PAGABILI = ['mental'];
+  const PULSANTI_ATTIVI = ['Abbonati'];
+  // Testi approvati da Danilo l'01/12/2026
+  const NOME_APP = { mental: 'Mental Game Check', poker_range: 'Poker Range' };
+  const MSG_GIA_ABBONATO = (nome) => `Hai già un abbonamento attivo al ${nome}. Aggiorna la pagina per vederlo.`;
+  const MSG_IN_SOSPESO = () => `C'è un pagamento in sospeso sul tuo abbonamento. Scrivi ad <a href="mailto:${L.ASSISTENZA}">${L.ASSISTENZA}</a> e lo sistemiamo insieme.`;
 
   if (!L.leggi()) { location.replace('accedi.html'); return; }
 
@@ -61,14 +68,16 @@
   // Etichetta, riga e pulsanti di ogni stato (testi approvati il 28/11)
   function scheda(a) {
     const apri = { testo: 'Apri', url: a.url, chiaro: true };
-    const paga = (testo) => (PAGAMENTI_ATTIVI ? [{ testo, url: null }] : []);
+    const pagabile = APP_PAGABILI.includes(a.app);
+    const PAGAMENTI_ATTIVI = pagabile;   // per questa app
+    const paga = (testo) => (pagabile && PULSANTI_ATTIVI.includes(testo) ? [{ testo, url: null, app: a.app }] : []);
     switch (a.stato) {
       case 'non_iniziata': return { etichetta: null, riga: 'Prova gratuita di 15 giorni dal primo accesso.', pulsanti: [apri] };
       case 'prova':        return { etichetta: ['prova', 'Prova gratuita'], riga: `Fino al ${data(a.scadenza)}`, pulsanti: [apri, ...paga('Abbonati')] };
       case 'abbonato':     return { etichetta: ['attivo', 'Abbonamento attivo'], riga: `Si rinnova il ${data(a.scadenza)}`, pulsanti: [apri, ...paga('Gestisci abbonamento')] };
       case 'attivo':       return { etichetta: ['attivo', 'Accesso attivo'], riga: a.scadenza ? `Fino al ${data(a.scadenza)}` : 'Senza scadenza', pulsanti: [apri] };
       case 'disdetto':     return { etichetta: ['attenzione', 'Abbonamento disdetto'], riga: `Puoi usarla fino al ${data(a.scadenza)}`, pulsanti: [apri, ...paga('Riattiva')] };
-      case 'in_sospeso':   return { etichetta: ['attenzione', 'Pagamento non riuscito'], riga: 'Aggiorna il metodo di pagamento per continuare a usarla.', pulsanti: PAGAMENTI_ATTIVI ? paga('Aggiorna pagamento') : [apri] };
+      case 'in_sospeso':   return { etichetta: ['attenzione', 'Pagamento non riuscito'], riga: 'Aggiorna il metodo di pagamento per continuare a usarla.', pulsanti: paga('Aggiorna pagamento').length ? paga('Aggiorna pagamento') : [apri] };
       case 'scaduta':      return { etichetta: ['scaduta', 'Scaduta'], riga: "La prova o l'abbonamento sono terminati.", pulsanti: PAGAMENTI_ATTIVI ? paga('Abbonati') : [apri] };
       default:             return { etichetta: null, riga: '', pulsanti: [apri] };
     }
@@ -106,6 +115,10 @@
         b.className = 'btn-acc' + (p.chiaro ? ' chiaro' : '');
         b.textContent = p.testo;
         if (p.url) { b.href = p.url; b.target = '_blank'; b.rel = 'noopener'; }
+        if (p.testo === 'Abbonati' && p.app) {
+          b.href = '#';
+          b.addEventListener('click', (e) => { e.preventDefault(); abbonati(p.app, b); });
+        }
         btn.appendChild(b);
       });
       card.appendChild(btn);
@@ -113,15 +126,77 @@
     });
   }
 
-  async function carica() {
+  // ---------- Abbonati: la pagina di pagamento è quella di Stripe (stessa scheda) ----------
+  function erroreSotto(html) {
+    const err = el('accError');
+    err.innerHTML = html;
+    err.style.display = 'block';
+  }
+  async function abbonati(app, b) {
+    if (b.dataset.attesa) return;
+    b.dataset.attesa = '1';
+    b.style.opacity = '0.6';
+    b.style.pointerEvents = 'none';
+    el('accError').style.display = 'none';
+    try {
+      const r = await L.conAccesso('/api/lab/crea-checkout', { app });
+      if (r && r.checkout_url) { location.href = r.checkout_url; return; }
+      throw new Error('Errore server');
+    } catch (e) {
+      if (e instanceof L.AccessoScaduto) { location.replace('accedi.html?scaduto=1'); return; }
+      const nome = NOME_APP[app] || 'app';
+      if (e.message === 'GIA_ABBONATO') erroreSotto(L.escHtml(MSG_GIA_ABBONATO(nome)));
+      else if (e.message === 'PAGAMENTO_IN_SOSPESO') erroreSotto(MSG_IN_SOSPESO());
+      else erroreSotto(L.escHtml(e.rete ? L.MSG_RETE : 'Si è verificato un errore. Riprova più tardi.'));
+      delete b.dataset.attesa;
+      b.style.opacity = '';
+      b.style.pointerEvents = '';
+    }
+  }
+
+  // ---------- Ritorno da Stripe: ?pagamento=ok|annullato&app=… (testi approvati l'01/12) ----------
+  let attesaAbbonamento = null;   // app di cui si aspetta la conferma di Stripe
+  try {
+    const q = new URLSearchParams(location.search);
+    const esito = q.get('pagamento');
+    const app = q.get('app');
+    if ((esito === 'ok' || esito === 'annullato') && NOME_APP[app]) {
+      const box = el('avvisoPagamento');
+      const t = el('avvisoPagamentoTitolo');
+      const x = el('avvisoPagamentoTesto');
+      if (esito === 'ok') {
+        box.className = 'avviso-ok';
+        t.textContent = 'Pagamento completato';
+        x.textContent = `Il tuo abbonamento al ${NOME_APP[app]} è attivo. Tra pochi minuti riceverai l'email di conferma.`;
+        attesaAbbonamento = app;
+      } else {
+        box.className = 'avviso-neutro';
+        t.textContent = 'Pagamento non completato';
+        x.textContent = 'Non ti è stato addebitato nulla. Quando vuoi, puoi abbonarti da qui.';
+      }
+      box.hidden = false;
+    }
+    // Si toglie dall'indirizzo, così ricaricando la pagina l'avviso non torna
+    if (esito) history.replaceState(null, '', location.pathname);
+  } catch (e) { /* niente */ }
+
+  async function carica(ricontrollo) {
     try {
       const d = await L.conAccesso('/api/lab/account', {});
       L.aggiorna({ nome: d.nome || '', email: d.email || '', app: (d.app || []).map((x) => ({ nome: x.nome, url: x.url })) });
       const n = document.querySelector('.nav-utente-nome');
       if (n) n.textContent = L.primoNome(d.nome) || 'Il mio account';
       disegna(d);
+      // Stripe conferma al server con qualche secondo di ritardo: si ricontrolla ogni 3 s, al massimo 30 s
+      if (attesaAbbonamento) {
+        const x = (d.app || []).find((a) => a.app === attesaAbbonamento);
+        const n = ricontrollo || 0;
+        if (x && x.stato === 'abbonato') attesaAbbonamento = null;
+        else if (n < 10) setTimeout(() => carica(n + 1), 3000);
+      }
     } catch (e) {
       if (e instanceof L.AccessoScaduto) { location.replace('accedi.html?scaduto=1'); return; }
+      if (ricontrollo) return;   // un ricontrollo non riuscito non cancella le app già mostrate
       el('elencoApp').innerHTML = '';
       const err = el('accError');
       if (e.message === 'ACCOUNT_BLOCKED') {
