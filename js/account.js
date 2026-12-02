@@ -6,7 +6,7 @@
  *   non_iniziata · prova · abbonato · attivo · disdetto · in_sospeso · scaduta
  * Pagamenti: si accendono APP PER APP (APP_PAGABILI). 01/12/2026: solo «Abbonati» del Mental
  * (porta /api/lab/crea-checkout). 02/12/2026: «Disdici l'abbonamento» e «Riattiva l'abbonamento» (porte
- * /api/lab/disdici e /api/lab/riattiva, con finestrella di conferma). Aggiorna pagamento NON compare ancora;
+ * /api/lab/disdici e /api/lab/riattiva, con finestrella di conferma) e «Aggiorna pagamento» (porta /api/lab/aggiorna-pagamento);
  * per le altre app resta «Apri» (Poker Range si paga dalla sua app come oggi).
  * Una app nuova (es. Spin) compare da sola: la manda il server.
  */
@@ -16,7 +16,7 @@
   // 01/12/2026: app che si pagano dal Lab e pulsanti già collegati al server
   const APP_PAGABILI = ['mental'];
   // 02/12/2026: anche «Disdici» e «Riattiva» (link sotto «Apri», con finestrella di conferma)
-  const PULSANTI_ATTIVI = ['Abbonati', 'Disdici', 'Riattiva'];
+  const PULSANTI_ATTIVI = ['Abbonati', 'Disdici', 'Riattiva', 'Aggiorna pagamento'];
   // Testi approvati da Danilo l'01/12/2026
   const NOME_APP = { mental: 'Mental Game Check', poker_range: 'Poker Range' };
   const MSG_GIA_ABBONATO = (nome) => `Hai già un abbonamento attivo al ${nome}. Aggiorna la pagina per vederlo.`;
@@ -129,6 +129,11 @@
           b.href = '#';
           b.addEventListener('click', (e) => { e.preventDefault(); abbonati(p.app, b); });
         }
+        // 02/12: «Aggiorna pagamento» → pagina di Stripe per la carta nuova (stessa scheda)
+        if (p.testo === 'Aggiorna pagamento' && p.app) {
+          b.href = '#';
+          b.addEventListener('click', (e) => { e.preventDefault(); vaiAPagina('/api/lab/aggiorna-pagamento', p.app, b); });
+        }
         btn.appendChild(b);
       });
       card.appendChild(btn);
@@ -149,6 +154,26 @@
     const err = el('accError');
     err.innerHTML = html;
     err.style.display = 'block';
+  }
+  // 02/12: come «Abbonati» ma per la pagina della carta nuova
+  async function vaiAPagina(porta, app, b) {
+    if (b.dataset.attesa) return;
+    b.dataset.attesa = '1';
+    b.style.opacity = '0.6';
+    b.style.pointerEvents = 'none';
+    el('accError').style.display = 'none';
+    try {
+      const r = await L.conAccesso(porta, { app });
+      if (r && r.checkout_url) { location.href = r.checkout_url; return; }
+      throw new Error('Errore server');
+    } catch (e) {
+      if (e instanceof L.AccessoScaduto) { location.replace('accedi.html?scaduto=1'); return; }
+      erroreSotto(L.escHtml(e.rete ? L.MSG_RETE : 'Si è verificato un errore. Riprova più tardi.'));
+      if (e.message === 'NESSUN_PAGAMENTO_IN_SOSPESO') carica();
+      delete b.dataset.attesa;
+      b.style.opacity = '';
+      b.style.pointerEvents = '';
+    }
   }
   async function abbonati(app, b) {
     if (b.dataset.attesa) return;
@@ -252,17 +277,29 @@
 
   // ---------- Ritorno da Stripe: ?pagamento=ok|annullato&app=… (testi approvati l'01/12) ----------
   let attesaAbbonamento = null;   // app di cui si aspetta la conferma di Stripe
+  let attesaCarta = false;        // 02/12: ritorno da «Aggiorna pagamento» (se dopo 30 s non è attivo → avviso neutro)
   try {
     const q = new URLSearchParams(location.search);
     const esito = q.get('pagamento');
     const app = q.get('app');
-    if ((esito === 'ok' || esito === 'annullato') && NOME_APP[app]) {
+    if (['ok', 'annullato', 'carta', 'carta_annullata'].includes(esito) && NOME_APP[app]) {
       const box = el('avvisoPagamento');
       const t = el('avvisoPagamentoTitolo');
       const x = el('avvisoPagamentoTesto');
       // 01/12: con la prova conservata (primo addebito più avanti) oggi non si paga nulla → «Abbonamento attivato»
       const primo = /^\d{9,11}$/.test(q.get('primo') || '') ? new Date(Number(q.get('primo')) * 1000) : null;
-      if (esito === 'ok' && primo) {
+      if (esito === 'carta') {
+        // 02/12 (testi approvati da Danilo)
+        box.className = 'avviso-ok';
+        t.textContent = 'Carta aggiornata';
+        x.textContent = 'Stiamo addebitando il pagamento in sospeso. Tra pochi secondi il tuo abbonamento tornerà attivo.';
+        attesaAbbonamento = app;
+        attesaCarta = true;
+      } else if (esito === 'carta_annullata') {
+        box.className = 'avviso-neutro';
+        t.textContent = 'Carta non aggiornata';
+        x.textContent = 'Non è cambiato nulla. Quando vuoi, puoi aggiornare il metodo di pagamento da qui.';
+      } else if (esito === 'ok' && primo) {
         box.className = 'avviso-ok';
         t.textContent = 'Abbonamento attivato';
         x.textContent = `Il tuo abbonamento al ${NOME_APP[app]} è attivo. Il primo addebito sarà il ${data(primo)}. Tra pochi minuti riceverai l'email di conferma.`;
@@ -294,8 +331,16 @@
       if (attesaAbbonamento) {
         const x = (d.app || []).find((a) => a.app === attesaAbbonamento);
         const n = ricontrollo || 0;
-        if (x && x.stato === 'abbonato') attesaAbbonamento = null;
+        if (x && x.stato === 'abbonato') { attesaAbbonamento = null; attesaCarta = false; }
         else if (n < 10) setTimeout(() => carica(n + 1), 3000);
+        else if (attesaCarta) {
+          // 02/12: carta salvata ma pagamento non riuscito (o non ancora arrivato) dopo 30 s
+          attesaCarta = false;
+          const box = el('avvisoPagamento');
+          box.className = 'avviso-neutro';
+          el('avvisoPagamentoTitolo').textContent = 'Pagamento non ancora completato';
+          el('avvisoPagamentoTesto').innerHTML = `La carta è stata salvata, ma il pagamento non è andato a buon fine. Controlla la tua email o scrivi ad <a href="mailto:${L.ASSISTENZA}">${L.ASSISTENZA}</a> e lo sistemiamo insieme.`;
+        }
       }
     } catch (e) {
       if (e instanceof L.AccessoScaduto) { location.replace('accedi.html?scaduto=1'); return; }
