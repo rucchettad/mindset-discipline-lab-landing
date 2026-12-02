@@ -5,7 +5,8 @@
  * Testi approvati da Danilo il 28/11/2026. Lo stato di ogni app arriva da /api/lab/account:
  *   non_iniziata · prova · abbonato · attivo · disdetto · in_sospeso · scaduta
  * Pagamenti: si accendono APP PER APP (APP_PAGABILI). 01/12/2026: solo «Abbonati» del Mental
- * (porta /api/lab/crea-checkout). Gestisci abbonamento / Riattiva / Aggiorna pagamento NON compaiono ancora;
+ * (porta /api/lab/crea-checkout). 02/12/2026: «Disdici l'abbonamento» e «Riattiva l'abbonamento» (porte
+ * /api/lab/disdici e /api/lab/riattiva, con finestrella di conferma). Aggiorna pagamento NON compare ancora;
  * per le altre app resta «Apri» (Poker Range si paga dalla sua app come oggi).
  * Una app nuova (es. Spin) compare da sola: la manda il server.
  */
@@ -14,7 +15,8 @@
   const L = window.Lab, el = L.el;
   // 01/12/2026: app che si pagano dal Lab e pulsanti già collegati al server
   const APP_PAGABILI = ['mental'];
-  const PULSANTI_ATTIVI = ['Abbonati'];
+  // 02/12/2026: anche «Disdici» e «Riattiva» (link sotto «Apri», con finestrella di conferma)
+  const PULSANTI_ATTIVI = ['Abbonati', 'Disdici', 'Riattiva'];
   // Testi approvati da Danilo l'01/12/2026
   const NOME_APP = { mental: 'Mental Game Check', poker_range: 'Poker Range' };
   const MSG_GIA_ABBONATO = (nome) => `Hai già un abbonamento attivo al ${nome}. Aggiorna la pagina per vederlo.`;
@@ -71,6 +73,14 @@
     const pagabile = APP_PAGABILI.includes(a.app);
     const PAGAMENTI_ATTIVI = pagabile;   // per questa app
     const paga = (testo) => (pagabile && PULSANTI_ATTIVI.includes(testo) ? [{ testo, url: null, app: a.app }] : []);
+    // 02/12 (testi approvati da Danilo): per le app che si pagano dal Lab, link piccolo sotto «Apri»
+    const linkSotto = (azione, testo) => (pagabile && PULSANTI_ATTIVI.includes(azione) ? { azione, testo } : null);
+    if (pagabile && a.stato === 'abbonato') {
+      return { etichetta: ['attivo', 'Abbonamento attivo'], riga: `Si rinnova il ${data(a.scadenza)}`, pulsanti: [apri], link: linkSotto('Disdici', "Disdici l'abbonamento") };
+    }
+    if (pagabile && a.stato === 'disdetto') {
+      return { etichetta: ['neutra', 'Disdetto'], riga: `Accesso fino al ${data(a.scadenza)}`, pulsanti: [apri], link: linkSotto('Riattiva', "Riattiva l'abbonamento") };
+    }
     switch (a.stato) {
       case 'non_iniziata': return { etichetta: null, riga: 'Prova gratuita di 15 giorni dal primo accesso.', pulsanti: [apri] };
       case 'prova':        return { etichetta: ['prova', 'Prova gratuita'], riga: `Fino al ${data(a.scadenza)}`, pulsanti: [apri, ...paga('Abbonati')] };
@@ -122,6 +132,14 @@
         btn.appendChild(b);
       });
       card.appendChild(btn);
+      if (s.link) {
+        const l = document.createElement('button');
+        l.type = 'button';
+        l.className = 'app-link';
+        l.textContent = s.link.testo;
+        l.addEventListener('click', () => chiediConferma(s.link.azione, a));
+        card.appendChild(l);
+      }
       box.appendChild(card);
     });
   }
@@ -152,6 +170,84 @@
       b.style.opacity = '';
       b.style.pointerEvents = '';
     }
+  }
+
+  // ---------- Disdici / Riattiva (02/12/2026, testi approvati da Danilo) ----------
+  // prima_del_primo_addebito (dal server, letto su Stripe): true = ancora in prova → «primo addebito»,
+  // «non ti verrà addebitato nulla»; false o sconosciuto → testi del caso già pagato (veri in tutti e due i casi).
+  const euro = (c) => (Number.isFinite(c) && c > 0)
+    ? (c / 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €' : null;
+  const TESTI_CONFERMA = {
+    Disdici: {
+      titolo: "Vuoi disdire l'abbonamento?",
+      testo: (a) => a.prima_del_primo_addebito === true
+        ? `Puoi continuare a usare il ${a.nome} fino al ${data(a.scadenza)}. Non ti verrà addebitato nulla.`
+        : `Puoi continuare a usare il ${a.nome} fino al ${data(a.scadenza)}. Dopo quella data non ti verranno fatti altri addebiti.`,
+      si: 'Sì, disdici',
+      porta: '/api/lab/disdici',
+      fatto: (a, r) => ({ classe: 'avviso-neutro', titolo: 'Abbonamento disdetto', testo: `Puoi usare il ${a.nome} fino al ${data(r.scadenza || a.scadenza)}.` }),
+    },
+    Riattiva: {
+      titolo: "Vuoi riattivare l'abbonamento?",
+      testo: (a) => {
+        const quale = a.prima_del_primo_addebito === true ? 'primo' : 'prossimo';
+        const importo = euro(a.importo);
+        return `Il ${quale} addebito${importo ? ' di ' + importo : ''} sarà il ${data(a.scadenza)}, poi l'abbonamento si rinnova in automatico ogni mese.`;
+      },
+      si: 'Sì, riattiva',
+      porta: '/api/lab/riattiva',
+      fatto: (a, r) => {
+        const quale = (r.prima_del_primo_addebito ?? a.prima_del_primo_addebito) === true ? 'primo' : 'prossimo';
+        return { classe: 'avviso-ok', titolo: 'Abbonamento riattivato', testo: `Il ${quale} addebito sarà il ${data(r.scadenza || a.scadenza)}.` };
+      },
+    },
+  };
+
+  function chiediConferma(azione, a) {
+    const t = TESTI_CONFERMA[azione];
+    if (!t) return;
+    el('accError').style.display = 'none';
+    const sfondo = document.createElement('div');
+    sfondo.className = 'finestra-sfondo';
+    sfondo.innerHTML = `<div class="finestra" role="dialog" aria-modal="true" aria-labelledby="finestraTitolo">
+      <h2 id="finestraTitolo"></h2><p></p>
+      <div class="finestra-btn"><button type="button" class="btn-acc chiaro" data-si></button><button type="button" class="btn-acc chiaro" data-no>No, torna indietro</button></div>
+    </div>`;
+    sfondo.querySelector('h2').textContent = t.titolo;
+    sfondo.querySelector('p').textContent = t.testo(a);
+    const si = sfondo.querySelector('[data-si]');
+    const no = sfondo.querySelector('[data-no]');
+    si.textContent = t.si;
+    let inCorso = false;
+    const chiudi = () => { if (inCorso) return; document.removeEventListener('keydown', tasto); sfondo.remove(); };
+    const tasto = (e) => { if (e.key === 'Escape') chiudi(); };
+    no.addEventListener('click', chiudi);
+    sfondo.addEventListener('click', (e) => { if (e.target === sfondo) chiudi(); });
+    document.addEventListener('keydown', tasto);
+    si.addEventListener('click', async () => {
+      if (inCorso) return;
+      inCorso = true;
+      si.disabled = true; no.disabled = true;
+      try {
+        const r = await L.conAccesso(t.porta, { app: a.app });
+        inCorso = false; chiudi();
+        const f = t.fatto(a, r || {});
+        const box = el('avvisoPagamento');
+        box.className = f.classe;
+        el('avvisoPagamentoTitolo').textContent = f.titolo;
+        el('avvisoPagamentoTesto').textContent = f.testo;
+        box.hidden = false;
+        box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        carica();
+      } catch (e) {
+        inCorso = false; chiudi();
+        if (e instanceof L.AccessoScaduto) { location.replace('accedi.html?scaduto=1'); return; }
+        erroreSotto(L.escHtml(e.rete ? L.MSG_RETE : 'Si è verificato un errore. Riprova più tardi.'));
+        carica();
+      }
+    });
+    document.body.appendChild(sfondo);
+    no.focus();
   }
 
   // ---------- Ritorno da Stripe: ?pagamento=ok|annullato&app=… (testi approvati l'01/12) ----------
