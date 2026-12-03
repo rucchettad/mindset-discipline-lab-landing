@@ -9,7 +9,7 @@
 <link rel="icon" type="image/x-icon" href="favicon.ico">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="style.css?v=20261128b">
-<link rel="stylesheet" href="css/account.css?v=3">
+<link rel="stylesheet" href="css/account.css?v=5">
 </head>
 <body>
 <header class="nav">
@@ -44,6 +44,8 @@
       <div class="acc-testa"><h1>Il mio account</h1><button type="button" class="acc-esci" id="esciBtn">Esci</button></div>
       <p class="acc-chi" id="accChi"></p>
       <div class="avviso-ok" id="avvisoCreato" hidden><b>Account creato</b><span id="avvisoCreatoTesto"></span></div>
+      <!-- 01/12/2026: ritorno dalla pagina di pagamento di Stripe (testi in js/account.js) -->
+      <div class="avviso-ok" id="avvisoPagamento" role="status" hidden><b id="avvisoPagamentoTitolo"></b><span id="avvisoPagamentoTesto"></span></div>
       <p class="acc-etichetta-sez">Le tue app</p>
       <div id="elencoApp"><p class="testo">Caricamento…</p></div>
       <div class="msg-errore" id="accError" role="alert"></div>
@@ -67,7 +69,7 @@
 </script>
 <script>try{navigator.sendBeacon('https://poker-range-api-production.up.railway.app/api/visita/'+(location.pathname.split('/').pop().replace('.html','')||'index'))}catch(e){}</script>
 <script src="js/lab-account.js?v=7"></script>
-<script src="js/account.js?v=4"></script>
+<script src="js/account.js?v=8"></script>
 <script src="menu-mobile.js?v=4" defer></script>
 </body>
 </html>
