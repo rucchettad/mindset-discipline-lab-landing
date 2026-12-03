@@ -14,12 +14,16 @@
   'use strict';
   const L = window.Lab, el = L.el;
   // 01/12/2026: app che si pagano dal Lab e pulsanti già collegati al server
-  const APP_PAGABILI = ['mental'];
+  // 03/12/2026: anche Poker Range si paga dal Lab
+  const APP_PAGABILI = ['mental', 'poker_range'];
   // 02/12/2026: anche «Disdici» e «Riattiva» (link sotto «Apri», con finestrella di conferma)
   const PULSANTI_ATTIVI = ['Abbonati', 'Disdici', 'Riattiva', 'Aggiorna pagamento'];
   // Testi approvati da Danilo l'01/12/2026
   const NOME_APP = { mental: 'Mental Game Check', poker_range: 'Poker Range' };
-  const MSG_GIA_ABBONATO = (nome) => `Hai già un abbonamento attivo al ${nome}. Aggiorna la pagina per vederlo.`;
+  // 03/12: nome dentro le frasi, con l'articolo giusto («il Mental Game Check» / «Poker Range», «al …» / «a …»)
+  const CON_APP = { mental: 'il Mental Game Check', poker_range: 'Poker Range' };
+  const AL_APP  = { mental: 'al Mental Game Check', poker_range: 'a Poker Range' };
+  const MSG_GIA_ABBONATO = (app) => `Hai già un abbonamento attivo ${AL_APP[app] || ''}. Aggiorna la pagina per vederlo.`;
   const MSG_IN_SOSPESO = () => `C'è un pagamento in sospeso sul tuo abbonamento. Scrivi ad <a href="mailto:${L.ASSISTENZA}">${L.ASSISTENZA}</a> e lo sistemiamo insieme.`;
 
   if (!L.leggi()) { location.replace('accedi.html'); return; }
@@ -190,7 +194,7 @@
     } catch (e) {
       if (e instanceof L.AccessoScaduto) { location.replace('accedi.html?scaduto=1'); return; }
       const nome = NOME_APP[app] || 'app';
-      if (e.message === 'GIA_ABBONATO') erroreSotto(L.escHtml(MSG_GIA_ABBONATO(nome)));
+      if (e.message === 'GIA_ABBONATO') erroreSotto(L.escHtml(MSG_GIA_ABBONATO(app)));
       else if (e.message === 'PAGAMENTO_IN_SOSPESO') erroreSotto(MSG_IN_SOSPESO());
       else erroreSotto(L.escHtml(e.rete ? L.MSG_RETE : 'Si è verificato un errore. Riprova più tardi.'));
       delete b.dataset.attesa;
@@ -208,11 +212,11 @@
     Disdici: {
       titolo: "Vuoi disdire l'abbonamento?",
       testo: (a) => a.prima_del_primo_addebito === true
-        ? `Puoi continuare a usare il ${a.nome} fino al ${data(a.scadenza)}. Non ti verrà addebitato nulla.`
-        : `Puoi continuare a usare il ${a.nome} fino al ${data(a.scadenza)}. Dopo quella data non ti verranno fatti altri addebiti.`,
+        ? `Puoi continuare a usare ${CON_APP[a.app] || a.nome} fino al ${data(a.scadenza)}. Non ti verrà addebitato nulla.`
+        : `Puoi continuare a usare ${CON_APP[a.app] || a.nome} fino al ${data(a.scadenza)}. Dopo quella data non ti verranno fatti altri addebiti.`,
       si: 'Sì, disdici',
       porta: '/api/lab/disdici',
-      fatto: (a, r) => ({ classe: 'avviso-neutro', titolo: 'Abbonamento disdetto', testo: `Puoi usare il ${a.nome} fino al ${data(r.scadenza || a.scadenza)}.` }),
+      fatto: (a, r) => ({ classe: 'avviso-neutro', titolo: 'Abbonamento disdetto', testo: `Puoi usare ${CON_APP[a.app] || a.nome} fino al ${data(r.scadenza || a.scadenza)}.` }),
     },
     Riattiva: {
       titolo: "Vuoi riattivare l'abbonamento?",
@@ -304,12 +308,12 @@
       } else if (esito === 'ok' && primo) {
         box.className = 'avviso-ok';
         t.textContent = 'Abbonamento attivato';
-        x.textContent = `Il tuo abbonamento al ${NOME_APP[app]} è attivo. Il primo addebito sarà il ${data(primo)}. Tra pochi minuti riceverai l'email di conferma.`;
+        x.textContent = `Il tuo abbonamento ${AL_APP[app]} è attivo. Il primo addebito sarà il ${data(primo)}. Tra pochi minuti riceverai l'email di conferma.`;
         attesaAbbonamento = app;
       } else if (esito === 'ok') {
         box.className = 'avviso-ok';
         t.textContent = 'Pagamento completato';
-        x.textContent = `Il tuo abbonamento al ${NOME_APP[app]} è attivo. Tra pochi minuti riceverai l'email di conferma.`;
+        x.textContent = `Il tuo abbonamento ${AL_APP[app]} è attivo. Tra pochi minuti riceverai l'email di conferma.`;
         attesaAbbonamento = app;
       } else {
         box.className = 'avviso-neutro';
