@@ -76,7 +76,9 @@
     // 02/12 (testi approvati da Danilo): per le app che si pagano dal Lab, link piccolo sotto «Apri»
     const linkSotto = (azione, testo) => (pagabile && PULSANTI_ATTIVI.includes(azione) ? { azione, testo } : null);
     if (pagabile && a.stato === 'abbonato') {
-      return { etichetta: ['attivo', 'Abbonamento attivo'], riga: `Si rinnova il ${data(a.scadenza)}`, pulsanti: [apri], link: linkSotto('Disdici', "Disdici l'abbonamento") };
+      // 03/12 (approvato da Danilo): finché non c'è stato il primo pagamento (prova conservata) → «Primo addebito il …»
+      const riga = a.prima_del_primo_addebito === true ? `Primo addebito il ${data(a.scadenza)}` : `Si rinnova il ${data(a.scadenza)}`;
+      return { etichetta: ['attivo', 'Abbonamento attivo'], riga, pulsanti: [apri], link: linkSotto('Disdici', "Disdici l'abbonamento") };
     }
     if (pagabile && a.stato === 'disdetto') {
       return { etichetta: ['neutra', 'Disdetto'], riga: `Accesso fino al ${data(a.scadenza)}`, pulsanti: [apri], link: linkSotto('Riattiva', "Riattiva l'abbonamento") };
