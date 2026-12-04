@@ -21,7 +21,7 @@
     : 'https://api.mindsetdisciplinelab.com';
   // Assistenza del Lab (29/11/2026): inoltro Namecheap verso la Gmail di Danilo, etichetta in Gmail
   const ASSISTENZA = 'assistenza@mindsetdisciplinelab.com';
-  const SMS_MITTENTE = 'PokerRange';   // mittente degli SMS del server (routes/auth.js)
+  const SMS_MITTENTE = 'MDLab';   // mittente degli SMS del server (routes/auth.js)
   const CHIAVE = 'lab_accesso';        // { access, refresh, email, nome }
   const CHIAVE_NUOVO = 'lab_account_creato';   // avviso «Account creato» in Il mio account (una volta)
 
@@ -161,7 +161,8 @@
   }
 
   // ---------- Riquadro «Non ti arriva il codice?» (dal Mental, testi già approvati) ----------
-  const ATTESA_SMS_SEC = 60;
+  const ATTESA_SMS_SEC = 60;     // «Invia di nuovo» (il server accetta un SMS ogni 60 s per numero)
+  const ATTESA_EMAIL_SEC = 30;   // 04/12: dopo 30 s compare «Non ti arriva il codice?» con il codice via email (server: 25 s)
   function mascheraEmailLocale(email) {
     const [nome, dominio] = String(email || '').split('@');
     if (!nome || !dominio) return '';
@@ -171,9 +172,10 @@
 
   // p = prefisso degli id nella pagina: <p>Info, <p>ReinviaBtn, <p>Aiuto, <p>EmailOk
   function creaAiutoCodice(p, { reinvia, inviaEmail, modificaNumero, erroreId }) {
-    const stato = { timer: null, fine: 0, phone: '', email: '', inviandoEmail: false };
+    const stato = { timer: null, fine: 0, fineEmail: 0, phone: '', email: '', inviandoEmail: false };
     const conto = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
     const rimasti = () => Math.max(0, Math.ceil((stato.fine - Date.now()) / 1000));
+    const rimastiEmail = () => Math.max(0, Math.ceil((stato.fineEmail - Date.now()) / 1000));
 
     function aggiornaEmailBtn(rest) {
       const e = el(p + 'EmailBtn');
@@ -195,33 +197,38 @@
       const mail = escHtml(mascheraEmailLocale(stato.email));
       box.innerHTML = `<h4>Non ti arriva il codice?</h4><ul>
         <li>Controlla che il numero sia corretto. <a href="#" data-modifica-numero>Cambia numero</a></li>
-        <li>Alcuni operatori a volte bloccano gli SMS con mittente «${escHtml(SMS_MITTENTE)}». Puoi ricevere il codice via email:
-          <button type="button" class="aiuto-email-btn" id="${p}EmailBtn">Invia il codice a ${mail}</button></li>
+        <li>Alcuni operatori e telefoni filtrano gli SMS con mittente «${escHtml(SMS_MITTENTE)}». Su iPhone guarda anche in Messaggi → Filtri → Mittenti sconosciuti.</li>
+        <li>Oppure ricevi il codice via email:
+          <button type="button" class="aiuto-email-btn" id="${p}EmailBtn">Invia il codice a ${mail}</button>
+          Arriva in pochi secondi; se non lo vedi, controlla anche Spam e Promozioni.</li>
         <li>Se non ti arriva nemmeno così, scrivi ad <a href="mailto:${ASSISTENZA}">${ASSISTENZA}</a>.</li>
       </ul>`;
       box.querySelectorAll('[data-modifica-numero]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); ferma(); modificaNumero(); }));
       el(p + 'EmailBtn')?.addEventListener('click', clicEmail);
-      aggiornaEmailBtn(rimasti());
+      aggiornaEmailBtn(rimastiEmail());
     }
     function mostraBox() { const b = el(p + 'Aiuto'); if (b) b.style.display = 'block'; }
     function aggiornaPulsante() {
       const b = el(p + 'ReinviaBtn');
       if (!b) return;
-      const rest = rimasti();
-      aggiornaEmailBtn(rest);
+      const rest = rimasti(), restEmail = rimastiEmail();
+      aggiornaEmailBtn(restEmail);
+      if (restEmail === 0) mostraBox();
       if (rest > 0) { b.disabled = true; b.textContent = `Invia di nuovo (tra ${conto(rest)})`; }
-      else { b.disabled = false; b.textContent = 'Invia di nuovo'; clearInterval(stato.timer); stato.timer = null; mostraBox(); }
+      else { b.disabled = false; b.textContent = 'Invia di nuovo'; }
+      if (rest === 0 && restEmail === 0) { clearInterval(stato.timer); stato.timer = null; }
     }
     function avviaConto() {
       clearInterval(stato.timer);
       stato.fine = Date.now() + ATTESA_SMS_SEC * 1000;
+      stato.fineEmail = Date.now() + ATTESA_EMAIL_SEC * 1000;
       aggiornaPulsante();
       stato.timer = setInterval(aggiornaPulsante, 1000);
     }
     function ferma() { clearInterval(stato.timer); stato.timer = null; }
     async function clicEmail() {
       const btn = el(p + 'EmailBtn');
-      if (!btn || btn.disabled || rimasti() > 0) return;
+      if (!btn || btn.disabled || rimastiEmail() > 0) return;
       stato.inviandoEmail = true;
       btn.disabled = true; btn.textContent = 'Invio in corso…';
       msg(erroreId, '');
@@ -231,7 +238,7 @@
         ferma();
         const ok = el(p + 'EmailOk');
         if (ok) {
-          ok.innerHTML = `✓ Ti abbiamo mandato il codice via email a <b>${mail}</b>. Se non lo vedi, controlla anche nella posta indesiderata.`;
+          ok.innerHTML = `✓ Ti abbiamo mandato il codice via email a <b>${mail}</b>. Se non lo vedi, controlla anche Spam e Promozioni.`;
           ok.style.display = 'block';
         }
         [p + 'Aiuto', p + 'Riga'].forEach((x) => { const e = el(x); if (e) e.style.display = 'none'; });
@@ -239,7 +246,7 @@
         msg(erroreId, e.rete ? MSG_RETE : (e.message || "Non siamo riusciti a mandarti l'email. Riprova tra qualche minuto."));
       } finally {
         stato.inviandoEmail = false;
-        aggiornaEmailBtn(rimasti());
+        aggiornaEmailBtn(rimastiEmail());
       }
     }
     el(p + 'ReinviaBtn')?.addEventListener('click', async () => {
@@ -259,7 +266,7 @@
     });
     return {
       avvia(phone, email, smsInviato) {
-        stato.phone = phone; stato.email = email || ''; stato.fine = 0; stato.inviandoEmail = false;
+        stato.phone = phone; stato.email = email || ''; stato.fine = 0; stato.fineEmail = 0; stato.inviandoEmail = false;
         scriviInfo(smsInviato);
         scriviBox();
         const ok = el(p + 'EmailOk'); if (ok) ok.style.display = 'none';
