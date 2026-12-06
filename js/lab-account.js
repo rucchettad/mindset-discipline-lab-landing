@@ -279,6 +279,18 @@
         } else avviaConto();
       },
       ferma,
+      // 06/12/2026: email corretta nella schermata del codice → il pulsante «Invia il codice a …» usa la nuova;
+      // se il codice via email era già partito (all'indirizzo sbagliato) si può chiedere di nuovo
+      aggiornaEmail(email) {
+        stato.email = email || '';
+        const ok = el(p + 'EmailOk');
+        if (ok && ok.style.display === 'block') {
+          ok.style.display = 'none';
+          const riga = el(p + 'Riga'); if (riga) riga.style.display = '';
+          mostraBox();
+        }
+        aggiornaEmailBtn(rimastiEmail());
+      },
     };
   }
 

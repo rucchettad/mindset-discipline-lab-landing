@@ -81,6 +81,7 @@
       msg('otpError', '');
       el('otpBtn').disabled = false;
       vista('vOtp');
+      mostraRigaEmail(d.email);
       aiuto.avvia(d.phone_number, d.email, r.sms_inviato);
       codice.fuoco();
     } catch (err) {
@@ -93,12 +94,61 @@
 
   function tornaAlModulo() {
     aiuto.ferma();
-    msg('otpError', ''); msg('regError', ''); msg('gTelError', '');
+    msg('otpError', ''); msg('regError', ''); msg('gTelError', ''); msg('otpEmailError', '');
+    el('otpEmailModifica').hidden = true;
     if (google) { vista('vGTel'); el('gTelPhone').focus(); return; }
     vista('vReg');
     el('regPhone').focus();
   }
   el('otpCambia').addEventListener('click', tornaAlModulo);
+
+  // ===== EMAIL NELLA SCHERMATA DEL CODICE (06/12/2026, strada B approvata da Danilo) =====
+  // «Entrerai nelle app con … · Correggi»: l'email si corregge qui, senza un nuovo SMS (il codice resta valido).
+  // Solo per la registrazione con email e password (con Google l'email è quella di Google).
+  function mostraRigaEmail(email) {
+    el('otpEmailMostra').textContent = email || '';
+    el('otpEmailRiga').hidden = !email;
+    el('otpEmailModifica').hidden = true;
+    msg('otpEmailError', '');
+  }
+  function chiudiModificaEmail() {
+    el('otpEmailModifica').hidden = true;
+    el('otpEmailRiga').hidden = false;
+  }
+  el('otpEmailCorreggi').addEventListener('click', () => {
+    if (!inAttesa) return;
+    msg('otpEmailError', '');
+    el('otpEmailNuova').value = inAttesa.email;
+    el('otpEmailRiga').hidden = true;
+    el('otpEmailModifica').hidden = false;
+    el('otpEmailNuova').focus();
+  });
+  el('otpEmailAnnulla').addEventListener('click', () => { msg('otpEmailError', ''); chiudiModificaEmail(); });
+  el('otpEmailNuova').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); salvaEmail(); } });
+  el('otpEmailSalva').addEventListener('click', salvaEmail);
+  let salvandoEmail = false;
+  async function salvaEmail() {
+    if (!inAttesa || salvandoEmail) return;
+    const nuova = L.pulisciEmail(el('otpEmailNuova').value);
+    msg('otpEmailError', '');
+    if (!L.REGEX_EMAIL.test(nuova)) { msg('otpEmailError', "Controlla l'email: deve essere nella forma nome@esempio.it."); return; }
+    if (nuova === inAttesa.email) { chiudiModificaEmail(); return; }
+    salvandoEmail = true;
+    el('otpEmailSalva').disabled = true;
+    try {
+      const r = await L.api('/api/correggi-email-registrazione', { phone_number: inAttesa.phone, email_attuale: inAttesa.email, email_nuova: nuova, origine: 'lab' });
+      inAttesa.email = (r && r.email) || nuova;
+      el('regEmail').value = inAttesa.email;   // «Invia di nuovo» rimanda il modulo: deve avere l'email nuova
+      aiuto.aggiornaEmail(inAttesa.email);
+      mostraRigaEmail(inAttesa.email);
+      msg('otpEmailError', '✓ Email corretta.', true);
+    } catch (err) {
+      msg('otpEmailError', err.rete ? L.MSG_RETE : (err.message || 'Correzione non riuscita. Riprova tra qualche minuto.'));
+    } finally {
+      salvandoEmail = false;
+      el('otpEmailSalva').disabled = false;
+    }
+  }
 
   const aiuto = L.creaAiutoCodice('otp', {
     erroreId: 'otpError',
@@ -120,7 +170,7 @@
     el('otpBtn').disabled = true;
     try {
       // origine 'lab': account senza prove (la prova parte al primo accesso a ogni app)
-      await L.api('/api/verify-otp-registration', { phone_number: inAttesa.phone, otp_code: c, origine: 'lab' });
+      await L.api('/api/verify-otp-registration', { phone_number: inAttesa.phone, otp_code: c, email: inAttesa.email, origine: 'lab' });
     } catch (err) {
       attesa('otpLoading', false);
       el('otpBtn').disabled = false;
@@ -192,6 +242,7 @@
       msg('otpError', '');
       el('otpBtn').disabled = false;
       vista('vOtp');
+      mostraRigaEmail('');   // con Google l'email non si corregge qui
       aiuto.avvia(phone, (google.session.user && google.session.user.email) || '', r.sms_inviato);
       codice.fuoco();
     } catch (err) {
