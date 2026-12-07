@@ -66,7 +66,6 @@
       // 30/11: sul PC (localhost) l'anteprima di Poker Range (python -m http.server 5500 nella cartella del viewer)
       accesso: IN_LOCALE ? 'http://localhost:5500/' : 'https://pokerrange.online/',
       inApp: 'In Poker Range',
-      seApp: 'Se Poker Range',
       vai: 'Vai a Poker Range',
       server: 'poker_range',
     },
@@ -75,7 +74,6 @@
       // 30/11: sul PC (localhost) l'anteprima del Mental (AVVIA-MENTAL.bat: pagina 8090, server 3100 sul database di prova)
       accesso: IN_LOCALE ? 'http://localhost:8090/accesso.html' : 'https://mentalgamecheck.com/accesso.html',
       inApp: 'Nel Mental Game Check',
-      seApp: 'Se il Mental Game Check',
       vai: 'Vai al Mental Game Check',
       server: 'mental',
     },
@@ -101,7 +99,8 @@
       const r = await Promise.race([conAccesso('/api/lab/passaggio', { app: codiceServer }), tempo]);
       if (r && /^[0-9a-f]{64}$/.test(r.codice || '')) return d.accesso + '#passaggio=' + r.codice;
     } catch (e) { /* si apre l'app senza passaggio */ }
-    return d.accesso;
+    // Passaggio non riuscito: l'app mostra sotto l'accesso come entrare (testo approvato il 07/12)
+    return d.accesso + '#dal-lab';
   }
   // pulsante: il link «Apri» o «Vai a …»; nuovaScheda: come prima (Apri → nuova scheda, Vai a → stessa)
   function apriConPassaggio(codiceServer, pulsante, { nuovaScheda = false, riserva = '' } = {}) {

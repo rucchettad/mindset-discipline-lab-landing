@@ -40,18 +40,11 @@
     if (emailNuova) {
       localStorage.removeItem(L.CHIAVE_NUOVO);
       el('avvisoCreatoTesto').textContent = `Ti abbiamo mandato un'email di benvenuto a ${emailNuova}. Se non la trovi, controlla anche nella posta indesiderata.`;
-      // Arrivati da un'app: come entrarci e il pulsante per andarci (stessa scheda). Testi approvati il 30/11.
-      // 07/12 (approvato da Danilo): con il passaggio a un clic la riga resta, al condizionale, per quando
-      // il passaggio non riesce e l'app chiede di accedere.
+      // Arrivati da un'app: il pulsante per andarci (stessa scheda). Testi approvati il 30/11.
+      // 07/12 (approvato da Danilo): tolta la riga «… entra con …»: con il passaggio a un clic si entra già
+      // dentro; se il passaggio non riesce, come entrare lo dice l'app sotto il suo accesso (#dal-lab).
       const app = partenza && L.appPartenza(partenza.app);
       if (app) {
-        const riga = document.createElement('span');
-        riga.id = 'avvisoCreatoApp';
-        riga.style.display = 'block';
-        riga.style.marginTop = '6px';
-        riga.textContent = partenza.google
-          ? `${app.seApp} ti chiede di accedere, tocca «Continua con Google» con lo stesso account Google.`
-          : `${app.seApp} ti chiede di accedere, usa l'email e la password che hai appena scelto.`;
         const vai = document.createElement('a');
         vai.id = 'avvisoCreatoVai';
         vai.className = 'btn-acc';
@@ -64,7 +57,9 @@
         vai.style.marginTop = '12px';
         // 07/12: passaggio a un clic (si entra già dentro l'app)
         vai.addEventListener('click', (e) => { e.preventDefault(); L.apriConPassaggio(app.server, vai, { riserva: app.accesso }); });
-        el('avvisoCreato').append(riga, vai);
+        const aCapo = document.createElement('span');
+        aCapo.style.display = 'block';
+        el('avvisoCreato').append(aCapo, vai);
       }
       el('avvisoCreato').hidden = false;
     }
