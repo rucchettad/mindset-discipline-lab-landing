@@ -66,18 +66,61 @@
       // 30/11: sul PC (localhost) l'anteprima di Poker Range (python -m http.server 5500 nella cartella del viewer)
       accesso: IN_LOCALE ? 'http://localhost:5500/' : 'https://pokerrange.online/',
       inApp: 'In Poker Range',
+      seApp: 'Se Poker Range',
       vai: 'Vai a Poker Range',
+      server: 'poker_range',
     },
     'mental': {
       riga: 'Il Mental Game Check fa parte di Mindset & Discipline Lab: ti registri una volta sola ed entri in tutte le sue app.',
       // 30/11: sul PC (localhost) l'anteprima del Mental (AVVIA-MENTAL.bat: pagina 8090, server 3100 sul database di prova)
       accesso: IN_LOCALE ? 'http://localhost:8090/accesso.html' : 'https://mentalgamecheck.com/accesso.html',
       inApp: 'Nel Mental Game Check',
+      seApp: 'Se il Mental Game Check',
       vai: 'Vai al Mental Game Check',
+      server: 'mental',
     },
   };
   const CHIAVE_PARTENZA = 'lab_app_partenza';   // { app, google } fino all'avviso «Account creato»
   function appPartenza(codice) { return Object.prototype.hasOwnProperty.call(APP_PARTENZA, codice) ? APP_PARTENZA[codice] : null; }
+
+  // ---------- Passaggio a un clic dal Lab alle app (07/12/2026, strada A approvata da Danilo) ----------
+  // «Apri» chiede al server un codice usa e getta (60 secondi, una volta sola) e apre l'app con il codice
+  // dopo il # (non arriva ai server). L'app lo scambia con un accesso suo (/api/lab/usa-passaggio).
+  // Se qualcosa va storto si apre l'app come prima, sulla sua schermata di accesso: non si blocca mai.
+  const PASSAGGIO_ATTESA_MS = 8000;
+  function appDaServer(codiceServer) {
+    for (const k of Object.keys(APP_PARTENZA)) if (APP_PARTENZA[k].server === codiceServer) return APP_PARTENZA[k];
+    return null;
+  }
+  function passaggioPossibile(codiceServer) { return !!appDaServer(codiceServer); }
+  async function indirizzoConPassaggio(codiceServer) {
+    const d = appDaServer(codiceServer);
+    if (!d) return null;
+    try {
+      const tempo = new Promise((_, rifiuta) => setTimeout(() => rifiuta(new Error('tempo')), PASSAGGIO_ATTESA_MS));
+      const r = await Promise.race([conAccesso('/api/lab/passaggio', { app: codiceServer }), tempo]);
+      if (r && /^[0-9a-f]{64}$/.test(r.codice || '')) return d.accesso + '#passaggio=' + r.codice;
+    } catch (e) { /* si apre l'app senza passaggio */ }
+    return d.accesso;
+  }
+  // pulsante: il link «Apri» o «Vai a …»; nuovaScheda: come prima (Apri → nuova scheda, Vai a → stessa)
+  function apriConPassaggio(codiceServer, pulsante, { nuovaScheda = false, riserva = '' } = {}) {
+    if (pulsante.dataset.inCorso === '1') return;
+    pulsante.dataset.inCorso = '1';
+    const testo = pulsante.textContent;
+    pulsante.textContent = 'Apertura…';
+    // La scheda nuova si apre SUBITO (al clic), altrimenti il browser la blocca come popup
+    let finestra = null;
+    if (nuovaScheda) { try { finestra = window.open('', '_blank'); } catch (e) { finestra = null; } }
+    indirizzoConPassaggio(codiceServer).then((url) => {
+      const dove = url || riserva || pulsante.href;
+      if (finestra) { try { finestra.opener = null; } catch (e) { /* niente */ } finestra.location.href = dove; }
+      else location.href = dove;
+    }).finally(() => {
+      pulsante.textContent = testo;
+      pulsante.dataset.inCorso = '';
+    });
+  }
   class AccessoScaduto extends Error { constructor() { super(''); this.name = 'AccessoScaduto'; } }
   async function rinnova() {
     const a = leggi();
@@ -361,6 +404,7 @@
 
   window.Lab = {
     API_URL, IN_LOCALE, ASSISTENZA, CHIAVE_NUOVO, CHIAVE_PARTENZA, appPartenza, MSG_RETE, REGEX_EMAIL,
+    passaggioPossibile, apriConPassaggio,
     el, leggi, salva, aggiorna, cancella, api, conAccesso, AccessoScaduto,
     normalizzaTelefono, pulisciEmail, msg, attesa, escHtml, primoNome, caselleCodice, creaAiutoCodice,
   };

@@ -41,7 +41,8 @@
       localStorage.removeItem(L.CHIAVE_NUOVO);
       el('avvisoCreatoTesto').textContent = `Ti abbiamo mandato un'email di benvenuto a ${emailNuova}. Se non la trovi, controlla anche nella posta indesiderata.`;
       // Arrivati da un'app: come entrarci e il pulsante per andarci (stessa scheda). Testi approvati il 30/11.
-      // DA TOGLIERE la riga «… entra con …» quando ci sarà l'accesso a un clic dal Lab alle app.
+      // 07/12 (approvato da Danilo): con il passaggio a un clic la riga resta, al condizionale, per quando
+      // il passaggio non riesce e l'app chiede di accedere.
       const app = partenza && L.appPartenza(partenza.app);
       if (app) {
         const riga = document.createElement('span');
@@ -49,8 +50,8 @@
         riga.style.display = 'block';
         riga.style.marginTop = '6px';
         riga.textContent = partenza.google
-          ? `${app.inApp} entra con «Continua con Google», usando lo stesso account Google.`
-          : `${app.inApp} entra con l'email e la password che hai appena scelto.`;
+          ? `${app.seApp} ti chiede di accedere, tocca «Continua con Google» con lo stesso account Google.`
+          : `${app.seApp} ti chiede di accedere, usa l'email e la password che hai appena scelto.`;
         const vai = document.createElement('a');
         vai.id = 'avvisoCreatoVai';
         vai.className = 'btn-acc';
@@ -61,6 +62,8 @@
         vai.style.color = '#fff';
         vai.style.textDecoration = 'none';
         vai.style.marginTop = '12px';
+        // 07/12: passaggio a un clic (si entra già dentro l'app)
+        vai.addEventListener('click', (e) => { e.preventDefault(); L.apriConPassaggio(app.server, vai, { riserva: app.accesso }); });
         el('avvisoCreato').append(riga, vai);
       }
       el('avvisoCreato').hidden = false;
@@ -131,6 +134,10 @@
         b.className = 'btn-acc' + (p.chiaro ? ' chiaro' : '');
         b.textContent = p.testo;
         if (p.url) { b.href = p.url; b.target = '_blank'; b.rel = 'noopener'; }
+        // 07/12: «Apri» con il passaggio a un clic (nuova scheda come prima)
+        if (p.testo === 'Apri' && L.passaggioPossibile(a.app)) {
+          b.addEventListener('click', (e) => { e.preventDefault(); L.apriConPassaggio(a.app, b, { nuovaScheda: true, riserva: p.url }); });
+        }
         if (p.testo === 'Abbonati' && p.app) {
           b.href = '#';
           b.addEventListener('click', (e) => { e.preventDefault(); abbonati(p.app, b); });
