@@ -191,6 +191,15 @@
     .tilt-ill{ order:2; margin:10px 0 0; }
     .foto-mano{ max-width:300px; }
   }
+  /* 18/12: badge dell'attestato sotto la foto in "Chi c'è dietro" */
+  .chi-col-foto{ display:flex; flex-direction:column; gap:16px; }
+  .chi-attestato{ display:flex; gap:12px; align-items:center; width:100%; text-align:left; padding:12px 14px; border:1px solid rgba(88,166,255,.35); border-radius:12px; background:rgba(12,18,32,.75); color:inherit; font:inherit; cursor:zoom-in; transition:border-color .2s ease; }
+  .chi-attestato:hover{ border-color:rgba(88,166,255,.7); }
+  .chi-attestato img{ width:46px; height:65px; object-fit:cover; border-radius:4px; border:1px solid rgba(88,166,255,.3); flex:none; }
+  .chi-att-titolo{ display:block; font-weight:700; font-size:15px; color:#f0f5fb; }
+  .chi-att-sotto{ display:block; font-size:12.5px; color:#8ec5ff; margin-top:2px; }
+  .chi-att-nota{ display:block; font-size:11.5px; color:#6f86a8; margin-top:3px; }
+  @media (max-width:760px){ .chi-col-foto{ max-width:260px; margin:0 auto; } }
 </style>
 </head>
 <body>
@@ -349,12 +358,19 @@
 <section class="chi-dietro">
   <div class="wrap">
     <div class="chi-grid">
-      <img class="chi-foto" src="images/danilo-rucchetta.webp" width="600" height="692" alt="Danilo Rucchetta al tavolo da poker" loading="lazy">
+      <div class="chi-col-foto">
+        <img class="chi-foto" src="images/danilo-rucchetta.webp" width="600" height="692" alt="Danilo Rucchetta al tavolo da poker" loading="lazy">
+        <!-- 18/12: attestato di Mental Coach Sportivo, si apre ingrandito al clic -->
+        <button type="button" class="chi-attestato" data-img="images/attestato-sito.jpg" aria-label="Apri l'attestato di Mental Coach Sportivo">
+          <img src="images/attestato-sito.jpg" width="46" height="65" alt="" loading="lazy">
+          <span><span class="chi-att-titolo">Mental Coach Sportivo</span><span class="chi-att-sotto">Diploma nazionale Libertas · Ente riconosciuto dal CONI</span><span class="chi-att-nota">Albo n. 93667 · Clicca per vedere l'attestato</span></span>
+        </button>
+      </div>
       <div class="chi-testo">
         <span class="eyebrow">CHI C'È DIETRO</span>
         <h2>Danilo Rucchetta</h2>
-        <p>Gioco a poker da oltre vent'anni: ho iniziato dai Sit &amp; Go, sono passato al cash game e dal 2013 studio e gioco i tornei MTT.</p>
-        <p>Per anni ho guardato il gioco solo dal lato dei numeri: statistiche, analisi, profitto. La parte mentale non la vedevo, eppure viene prima di tutto questo.</p>
+        <p>Gioco a poker da oltre vent'anni: ho iniziato dai Sit &amp; Go, sono passato al cash game e dal 2013 studio e gioco i Multi Table Tournament (MTT).</p>
+        <p>Per anni ho guardato il gioco solo dal lato dei numeri: statistiche, analisi, profitto. Le emozioni al tavolo le sentivo, eccome, ma non pensavo fossero qualcosa su cui lavorare. Dietro quella convinzione si nascondeva il mio ego: era più facile dare la colpa alle carte o agli avversari che guardarmi dentro.</p>
         <p>Il primo passo è stato accorgermene. Il secondo, decidere di lavorarci. Non è stato immediato: ci sono volute disciplina e costanza, e con il tempo ho imparato a conoscermi meglio, a rispettarmi e a vivere il gioco con più maturità ed equilibrio.</p>
         <p>Così il risultato economico è passato da obiettivo a conseguenza: oggi nasce dall'unione tra performance mentale e solidità tecnica, che aprono la strada allo stato di flow.</p>
         <p>Da qui la scelta di formarmi e diventare mental coach: prima per la mia crescita personale, poi per accompagnare altri giocatori nella loro. Il Mental Game Check e Poker Range nascono proprio dall'incontro di questi due lati del gioco: mentale e tecnico.</p>
@@ -404,6 +420,14 @@
     img.addEventListener('click', () => {
       lightboxImg.src = img.src;
       lightboxImg.alt = img.alt;
+      lightbox.classList.add('active');
+    });
+  });
+
+  document.querySelectorAll('.chi-attestato').forEach(b => {
+    b.addEventListener('click', () => {
+      lightboxImg.src = b.dataset.img;
+      lightboxImg.alt = 'Attestato di Mental Coach Sportivo';
       lightbox.classList.add('active');
     });
   });
